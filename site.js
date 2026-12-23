@@ -52,7 +52,7 @@
   });
   for (const t of (F.about && F.about.paragraphs) || []) $("#about-body").append(h("p", {}, t));
   // portrait slot: shows PROFILE.photo if set, otherwise a quiet placeholder
-  $("#portrait").append(F.photo ? h("img", { src: F.photo, alt: "Portrait of " + (F.name || "me"), loading: "lazy" }) : h("div", { class: "pt-ph mono" }, h("b", {}, "AA"), h("span", {}, "[Add a photo: set PROFILE.photo in projects.js]")));
+  $("#portrait").append(F.photo ? h("img", { src: F.photo, alt: "Portrait of " + (F.name || "me"), loading: "lazy" }) : h("div", { class: "pt-ph mono" }, h("b", {}, "AA"), h("span", {}, F.name || "Arya Ananda")));
   const building = P.filter((p) => !p.stub && /^in progress/i.test(p.status || "")).map((p) => p.title).join(", ");
   for (const [k, v] of [["Name", F.name], ["Program", F.role], ["Location", F.location], ["Focus", "Hardware, and the software around it"], ["Building", building], ["Status", ((F.about && F.about.now) || []).find((t) => /open to|seeking/i.test(t))]]) if (v) $("#sc-rows").append(h("div", {}, h("dt", { class: "mono" }, k), h("dd", {}, v)));
   for (const n of F.nowRunning || []) {
@@ -135,12 +135,12 @@
   /* ---------- routing: #p/slug opens a project, other hashes are sections ---------- */
   // projects open as their own case-study page; everything else is a section of this page
   function go(hash) { if (hash.startsWith("p/")) location.href = "project.html?p=" + hash.slice(2); else location.hash = hash; }
-  (function legacy() { const m = decodeURIComponent(location.hash.slice(1)).match(/^(?:p\/)?([\w-]+)$/); if (m && P.some((p) => p.slug === m[1])) location.replace("project.html?p=" + m[1]); })();
+  (function legacy() { const m = location.hash.slice(1).match(/^(?:p\/)?([\w-]+)$/); if (m && P.some((p) => p.slug === m[1])) location.replace("project.html?p=" + m[1]); })();
 
   /* ---------- active section in the rail, reveal on scroll ---------- */
   const links = $$("#rail-nav a");
   if ("IntersectionObserver" in window) {
-    const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a) => a.classList.toggle("on", a.dataset.s === e.target.id)); }), { rootMargin: "-40% 0px -55% 0px" });
+    const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a) => { const active = a.dataset.s === e.target.id; a.classList.toggle("on", active); if (active) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); }); }), { rootMargin: "-40% 0px -55% 0px" });
     $$("main section.block").forEach((s) => so.observe(s));
   }
 
@@ -177,6 +177,7 @@
     } else items = all.map((a) => [a, score(a, q)]).filter(([, sc]) => sc > 0).sort((x, y) => y[1] - x[1]).map(([a]) => a);
     sel = Math.min(sel, Math.max(0, items.length - 1));
     plist.replaceChildren(...items.map((a, i) => { const li = h("li", { role: "option", id: "pal-" + i, "aria-selected": String(i === sel) }, h("span", {}, a.label), h("small", {}, a.hint)); li.addEventListener("click", () => runPal(i)); li.addEventListener("pointermove", () => { if (sel !== i) { sel = i; mark(); } }); return li; }));
+    if (items.length) pq.setAttribute("aria-activedescendant", "pal-" + sel); else pq.removeAttribute("aria-activedescendant");
     if (!items.length) {
       const near = all.map((a) => [a, lev(a.label.toLowerCase(), q)]).sort((x, y) => x[1] - y[1])[0];
       plist.append(h("li", { class: "none" }, "Nothing matches. ", near && near[1] <= Math.max(3, q.length / 2) ? h("button", { type: "button", onclick: () => { pq.value = near[0].label; sel = 0; renderPal(); } }, "Did you mean " + near[0].label + "?") : null));
@@ -185,11 +186,11 @@
   function mark() { $$("#pal-list li").forEach((li, i) => li.setAttribute("aria-selected", String(i === sel))); const c = $("#pal-" + sel); if (c) { c.scrollIntoView({ block: "nearest" }); pq.setAttribute("aria-activedescendant", c.id); } }
   function openPal() {
     if (!pal.hidden) return; palOpener = document.activeElement; pal.hidden = false; pq.value = ""; sel = 0; renderPal(); pq.focus();
-    const box = $(".palette", pal), src = $("#open-palette").offsetParent ? $("#open-palette") : palOpener;
-    if (!reduce && box.animate && src && src.getBoundingClientRect) {
-      const a = src.getBoundingClientRect(), b = box.getBoundingClientRect();
-      box.animate([{ transform: "translate(" + (a.left + a.width / 2 - b.left - b.width / 2) + "px," + (a.top + a.height / 2 - b.top - b.height / 2) + "px) scale(" + a.width / b.width + "," + Math.max(.08, a.height / b.height) + ")", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 180, easing: "cubic-bezier(.2,.7,.2,1)" });
-    }
+    const box = $(".palette", pal);
+    if (!reduce && box.animate) box.animate(
+      [{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }],
+      { duration: 160, easing: "cubic-bezier(.2,.65,.25,1)" }
+    );
   }
   function closePal() { if (pal.hidden) return; pal.hidden = true; if (palOpener && palOpener.focus) palOpener.focus(); }
   function runPal(i) { const a = items[i]; if (!a) return; pal.hidden = true; use[a.label] = (use[a.label] || 0) + 1; store.set("aa-use", JSON.stringify(use)); a.run(); }
@@ -202,6 +203,14 @@
     else if (e.key === "Enter") { e.preventDefault(); runPal(sel); }
   });
   document.addEventListener("keydown", (e) => {
+    if (!pal.hidden && e.key === "Tab") {
+      const focusable = $$('input, button:not([disabled]), a[href], [tabindex="0"]', pal);
+      if (focusable.length) {
+        const first = focusable[0], last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); return; }
+        if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); return; }
+      }
+    }
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || ""));
     if ((e.key === "k" || e.key === "K") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); pal.hidden ? openPal() : closePal(); }
     else if (e.key === "/" && !typing && pal.hidden) { e.preventDefault(); openPal(); }

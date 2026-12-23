@@ -300,3 +300,14 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 1; pointer-events
 .mono-mark { background:#252830; color:#f0f0ed; border:1px solid #444650; }
 .dock { background:linear-gradient(to top,rgba(16,17,19,.96) 30%,rgba(16,17,19,0)); }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.01ms!important; } }
+
+/* Keep motion purposeful. The actual machining and board remain the spectacle. */
+body { animation: none; }
+.power-hint.on { animation:none; }
+.panel { transition:transform .26s var(--ease); }
+.panel-body > * { animation:none; }
+.schematic { transition:opacity .2s ease; -webkit-backdrop-filter:none; backdrop-filter:none; }
+.tag,.views button,.panel-bar > button { transition:background-color .16s,border-color .16s,color .16s,translate .16s var(--ease); }
+@media (prefers-reduced-motion:reduce) {
+  .panel,.schematic,.tag,.views button,.panel-bar > button { transition-duration:.01ms!important; }
+}

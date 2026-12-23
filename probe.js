@@ -13,7 +13,7 @@
   function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
   function build() {
-    const r = rng(11); g = Math.max(36, Math.round(W / 26)); const N = Math.round(W / g), Mr = Math.round(H / g);
+    const r = rng(11); g = Math.max(14, Math.round(Math.min(W / 24, H / 15))); const N = Math.round(W / g), Mr = Math.round(H / g);
     const P = (c, rw) => [c * g, rw * g];
     const ics = [{ c: Math.round(N * .06), r: Math.round(Mr * .14), w: 4, h: 3, ref: "U1" }, { c: Math.round(N * .5), r: Math.round(Mr * .08), w: 5, h: 4, ref: "U2" }, { c: Math.round(N * .3), r: Math.round(Mr * .56), w: 5, h: 4, ref: "U3" }, { c: Math.round(N * .78), r: Math.round(Mr * .5), w: 4, h: 4, ref: "U4" }];
     const traces = [], pads = [], labels = [];
@@ -68,7 +68,7 @@
   }
 
   function size() {
-    dpr = Math.min(1.25, devicePixelRatio || 1); W = Math.round(box.clientWidth); H = Math.round(box.clientHeight); if (!W) return;
+    dpr = Math.min(1.25, devicePixelRatio || 1); W = Math.round(box.clientWidth); H = Math.round(box.clientHeight); if (!W || !H) return;
     for (const c of [cv, mask, tmp]) { c.width = W * dpr; c.height = H * dpr; }
     build(); if (!ptr.on) { ptr.x = ptr.tx = W * .5; ptr.y = ptr.ty = H * .4; }
     draw(0);
@@ -98,15 +98,18 @@
       const [x, y] = pulsePos(p); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, Math.max(2, g * .1), 0, 6.2832); ctx.fill();
     }
     ctx.shadowBlur = 0;
-    read.textContent = "X " + String(Math.round(ptr.x / W * 100)).padStart(3, "0") + "  Y " + String(Math.round(ptr.y / H * 100)).padStart(3, "0");
+    const label = "X " + String(Math.round(ptr.x / W * 100)).padStart(3, "0") + "  Y " + String(Math.round(ptr.y / H * 100)).padStart(3, "0");
+    if (read.textContent !== label) read.textContent = label;
   }
 
-  function frame(now) { if (!run) return; if (now - last >= 32) { const dt = Math.min(.05, (now - last) / 1000); last = now; draw(dt); } raf = requestAnimationFrame(frame); }
+  function frame(now) { if (!run) return; if (now - last >= (ptr.on || ripples.length ? 15 : 32)) { const dt = Math.min(.05, (now - last) / 1000); last = now; draw(dt); } raf = requestAnimationFrame(frame); }
   function start() { if (run || reduce || document.hidden || !visible) return; run = true; last = performance.now(); raf = requestAnimationFrame(frame); }
   const stop = () => { run = false; cancelAnimationFrame(raf); };
   const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   box.addEventListener("pointermove", (e) => { const [x, y] = pos(e); ptr.tx = x; ptr.ty = y; ptr.on = true; if (reduce) draw(.016); });
   box.addEventListener("pointerleave", () => { ptr.on = false; });
+  box.addEventListener("pointercancel", () => { ptr.on = false; });
+  box.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") ptr.on = false; });
   box.addEventListener("pointerdown", (e) => { const [x, y] = pos(e); ripples.push({ x, y, r: 0 }); ptr.tx = x; ptr.ty = y; ptr.on = true; if (reduce) draw(.016); });
   window.addEventListener("resize", size);
   document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
