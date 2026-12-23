@@ -22,8 +22,16 @@ export function toonMat(p = {}) {
     if (m.color && !p.map && metalness > 0.5 && !(p.emissive && p.emissiveIntensity > 0)) { const hsl = {}; m.color.getHSL(hsl); m.color.setHSL(hsl.h, hsl.s * 0.6, hsl.l + (1 - hsl.l) * 0.12); }
     return m;
   }
-  const props = { ...rest, roughness, metalness }; if (envMapIntensity !== undefined) props.envMapIntensity = envMapIntensity;
-  if (clearcoat !== undefined) return new THREE.MeshPhysicalMaterial({ ...props, clearcoat, clearcoatRoughness });
+  // Omit unspecified properties so Three.js uses its defaults without emitting warnings.
+  const props = { ...rest };
+  if (roughness !== undefined) props.roughness = roughness;
+  if (metalness !== undefined) props.metalness = metalness;
+  if (envMapIntensity !== undefined) props.envMapIntensity = envMapIntensity;
+  if (clearcoat !== undefined) {
+    props.clearcoat = clearcoat;
+    if (clearcoatRoughness !== undefined) props.clearcoatRoughness = clearcoatRoughness;
+    return new THREE.MeshPhysicalMaterial(props);
+  }
   return new THREE.MeshStandardMaterial(props);
 }
 

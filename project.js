@@ -13,7 +13,7 @@
     return e;
   }
   const main = document.getElementById("main");
-  const slug = new URLSearchParams(location.search).get("p") || decodeURIComponent(location.hash.replace(/^#\/?(p\/)?/, ""));
+  const slug = new URLSearchParams(location.search).get("p") || location.hash.replace(/^#\/?(p\/)?/, "");
   const idx = P.findIndex((p) => p.slug === slug);
   if (idx < 0) { main.replaceChildren(h("p", {}, "That project was not found. "), h("a", { class: "textlink", href: "index.html#projects" }, "Back to all projects")); return; }
   const p = P[idx], next = P[(idx + 1) % P.length], pad = (n) => String(n).padStart(2, "0");
@@ -35,8 +35,8 @@
   const figsAfter = (k) => [...figs.filter((f) => f.after === k), ...(k === "approach" ? galleryPh : [])].map(figure);
 
   function figure(f) {
-    if (f.type === "image") return h("figure", { class: "fig" }, h("img", { src: f.src, alt: f.caption || p.title, loading: "lazy" }), f.caption ? h("figcaption", {}, h("b", { class: "mono" }, "Fig."), f.caption) : null);
-    if (f.type === "flow") return h("figure", { class: "fig flow" }, h("ol", {}, f.steps.map(([a, b], i) => h("li", {}, h("span", { class: "n mono" }, pad(i + 1)), h("strong", {}, a), h("small", {}, b)))), f.caption ? h("figcaption", {}, h("b", { class: "mono" }, "Fig."), f.caption) : null);
+    if (f.type === "image") return h("figure", { class: "fig" }, h("img", { src: f.src, alt: f.caption || p.title, loading: "lazy" }), f.caption ? h("figcaption", {}, h("b", { class: "mono" }, "Fig. "), f.caption) : null);
+    if (f.type === "flow") return h("figure", { class: "fig flow" }, h("ol", {}, f.steps.map(([a, b], i) => h("li", {}, h("span", { class: "n mono" }, pad(i + 1)), h("strong", {}, a), h("small", {}, b)))), f.caption ? h("figcaption", {}, h("b", { class: "mono" }, "Fig. "), f.caption) : null);
     return h("figure", { class: "fig slot" }, h("div", { class: "mono" }, "Figure to add"), h("figcaption", {}, f.caption || ""));
   }
   const block = (s) => h("div", { class: "sub" }, h("h3", {}, s.heading), h("p", {}, s.body));
@@ -58,7 +58,7 @@
   const header = h("header", { class: "pghead" },
     window.MOTIFS && MOTIFS[p.slug] ? (() => { const d = document.createElement("div"); d.className = "motif"; d.setAttribute("aria-hidden", "true"); d.innerHTML = MOTIFS[p.slug]; return d; })() : null,
     h("a", { class: "back mono", href: "index.html#projects" }, "← All projects"),
-    h("p", { class: "kicker mono" }, "Project " + pad(idx + 1) + " · Case study"),
+    h("p", { class: "kicker mono" }, "Engineering case study"),
     h("h1", {}, p.title), h("p", { class: "lead" }, p.tagline || ""),
     h("dl", { class: "meta" }, meta.map(([k, v]) => h("div", {}, h("dt", { class: "mono" }, k), h("dd", {}, v))), (p.tags || []).length ? h("div", { class: "tools" }, h("dt", { class: "mono" }, "Tools"), h("dd", {}, p.tags.map((t) => h("span", { class: "chip" }, t)))) : null),
     (p.links || []).length ? h("div", { class: "cs-links" }, p.links.map((l, i) => h("a", { class: "btn" + (i === 0 ? " primary" : ""), href: l.href }, l.label + " ↗"))) : null,

@@ -1384,8 +1384,11 @@ const body = document.body;
 
 function setPhase(p) {
   state.phase = p;
+  body.classList.remove("phase-loading");
   body.classList.toggle("phase-intro", p === "intro");
   body.classList.toggle("phase-board", p !== "intro");
+  $("#intro-hud").inert = p !== "intro";
+  $("#dock").inert = p === "intro";
 }
 
 const allBoards = [boardRoot, ...expBoards.map((e) => e.group)];
@@ -1519,14 +1522,17 @@ function stepAssembly(dt) {
   if (u >= 1) { asm.i++; asm.t = 0; reflowLight.intensity = 0; }
   progEl.style.width = `${((asm.i + u) / asm.steps.length) * 100}%`;
 }
-function completeAssembly() {
+function completeAssembly(immediate = false) {
   asm.active = false;
   reflowLight.intensity = 0;
   placeEverything();
   toolRig.visible = false;
   store.set("aa-machined", "1");
   setPhase("board");
-  flyTo(overviewPose(), 1.4);
+  if (immediate) {
+    const pose = overviewPose(); camTween = null;
+    camera.position.copy(pose.pos); controls.target.copy(pose.target); controls.update();
+  } else flyTo(overviewPose(), 1.4);
   mascot.react();
   mascot.say("Tap a tag to open a project!", 6000);
   state.autoPower = setTimeout(() => { if (!state.powered) powerOn(); }, reduced ? 400 : 6000);
@@ -1534,9 +1540,9 @@ function completeAssembly() {
   setTimeout(showHint, reduced ? 300 : 1600);
   if (pendingRoute) { const r = pendingRoute; pendingRoute = null; setTimeout(() => { powerOn(); route(r); }, 400); }
 }
-function finishMachining(fast) {
+function finishMachining(fast, immediate = false) {
   sim.spin = false;
-  if (fast) { completeAssembly(); return; }
+  if (fast) { completeAssembly(immediate); return; }
   startAssembly();
 }
 
@@ -1568,8 +1574,10 @@ canvas.addEventListener("pointermove", (e) => {
 });
 canvas.addEventListener("pointerleave", () => { pointerIn = false; setHover(null); });
 canvas.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; });
+canvas.addEventListener("pointercancel", () => { downAt = null; pointerIn = false; setHover(null); });
 canvas.addEventListener("pointerup", (e) => {
-  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  const start = downAt; downAt = null;
+  if (!start || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6) return;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   const part = pick();
   if (part) activate(part);
@@ -1982,10 +1990,10 @@ function buildSchematic() {
 
 /* ================= intro controls ================= */
 
-function skip() {
+function skip(immediate = false) {
   if (state.phase !== "intro") return;
   if (!sim.done) { sim.done = true; machineInstantly(); }
-  finishMachining(true);
+  finishMachining(true, immediate === true);
 }
 $("#skip").addEventListener("click", skip);
 $("#replay").addEventListener("click", () => {
@@ -2232,8 +2240,9 @@ document.addEventListener("visibilitychange", () => {
   let seen = false;
   try { seen = localStorage.getItem("aa-3d-seen") === "1"; localStorage.setItem("aa-3d-seen", "1"); } catch (e) {}
   const flags = new URLSearchParams(location.search);
-  if ((flags.has("explore") || (seen && !flags.has("intro"))) && state.phase === "intro") skip();
+  const direct = reduced || flags.has("explore") || (!flags.has("intro") && (seen || store.get("aa-machined")));
+  if (direct) skip(true);
+  else setPhase("intro");
 }
 const startHash = location.hash;
 if (/^#\/(?:p\/)?[\w-]+$/.test(startHash)) route(startHash);
-else if (reduced || (store.get("aa-machined") && !new URLSearchParams(location.search).has("intro"))) setTimeout(skip, 50);

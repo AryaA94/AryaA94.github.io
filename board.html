@@ -12,8 +12,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="board.css">
 </head>
-<body class="phase-intro">
+<body class="phase-loading">
   <canvas id="scene" aria-hidden="true"></canvas>
+  <p class="workbench-loading" role="status">Loading workbench…</p>
 
   <header class="top">
     <div class="who">
@@ -27,7 +28,7 @@
   </header>
 
   <!-- machining intro -->
-  <section class="intro-hud" id="intro-hud" aria-label="Machining intro">
+  <section class="intro-hud" id="intro-hud" aria-label="Machining intro" inert>
     <div class="gcode mono" aria-hidden="true">
       <div class="gcode-head"><span id="op-name">LOADING</span><span id="op-tool"></span></div>
       <ol class="gcode-lines" id="gcode-lines"></ol>
@@ -48,7 +49,7 @@
   <div class="board-hint" id="board-hint" role="status"><span><span class="only-desk">Each part on this board is one of my projects. </span><b>Tap a tag to open it</b>, or</span> <a href="index.html#projects">see them all as a list →</a><button id="hint-close" aria-label="Dismiss">✕</button></div>
   <div class="power-hint mono" id="power-hint"><span class="dot"></span>Flip <b>SW1</b> to power the board</div>
 
-  <footer class="dock" id="dock">
+  <footer class="dock" id="dock" inert>
     <p class="dock-caption" id="dock-caption">A board I machined a home for: software on the left, hardware on the right. Click a part to open it.</p>
     <div class="dock-row">
       <nav class="legend mono" id="legend" aria-label="Projects"></nav>
