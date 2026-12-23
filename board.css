@@ -314,6 +314,6 @@ body { animation: none; }
 
 /* Only real, available controls are exposed during each workbench phase. */
 .workbench-loading { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); color:var(--ink-2); font-size:14px; margin:0; text-align:center; }
-body:not(.phase-loading) .workbench-loading { display:none; }
-body.phase-loading .intro-hud,body.phase-loading .dock,body.phase-board .intro-hud,body.phase-intro .dock { visibility:hidden; opacity:0; pointer-events:none; }
-body.phase-loading #scene { visibility:hidden; }
+body:not(.phase-loading) .workbench-loading,body.phase-board .workbench-loading,body.phase-intro .workbench-loading { display:none; }
+body.phase-loading:not(.phase-board):not(.phase-intro) .intro-hud,body.phase-loading:not(.phase-board):not(.phase-intro) .dock,body.phase-board .intro-hud,body.phase-intro .dock { visibility:hidden; opacity:0; pointer-events:none; }
+body.phase-loading:not(.phase-board):not(.phase-intro) #scene { visibility:hidden; }

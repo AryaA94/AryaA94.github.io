@@ -10,7 +10,7 @@ import { UnrealBloomPass } from "./post/UnrealBloomPass.js";
 import { OutputPass } from "./post/OutputPass.js";
 import { ShaderPass } from "./post/ShaderPass.js";
 import { RoomEnvironment } from "./RoomEnvironment.js";
-import { setLite, toonMat, outlineGroup, outlineChildren, outlineBox, setOutlinesVisible, setOutlineColor, INK } from "./toon.js";
+import { setLite, toonMat, outlineGroup, outlineChildren, outlineBox, setOutlinesVisible, setOutlineColor, INK } from "./toon.js?v=20261223.3";
 import { buildBench } from "./bench.js";
 import { initMascot } from "./mascot.js";
 import { GCODE as CHECKED_GCODE, CHECK } from "./intro-gcode.js";
