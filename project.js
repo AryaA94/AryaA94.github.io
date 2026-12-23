@@ -29,9 +29,9 @@
     : /next|status|learned|limit|future/i.test(s.heading) ? "limits" : "approach";
   const secs = { problem: [], approach: [], results: [], limits: [] };
   (p.sections || []).forEach((s) => secs[kind(s)].push(s));
-  const figs = (p.figures || []).filter((f) => !f.hero);
-  const heroFig = (p.figures || []).find((f) => f.hero);
-  const galleryPh = (p.gallery || []).map((g) => ({ type: "placeholder", caption: g.placeholder }));
+  const heroFig = (p.figures || []).find(f => f.hero && f.type === "image") || (p.figures || []).find(f => f.type === "image");
+  const figs = (p.figures || []).filter(f => f !== heroFig && (f.type === "image" || f.type === "flow"));
+  const galleryPh = []; // Missing visuals are editorial tasks, not public placeholders.
   const figsAfter = (k) => [...figs.filter((f) => f.after === k), ...(k === "approach" ? galleryPh : [])].map(figure);
 
   function figure(f) {
@@ -52,7 +52,7 @@
   add("contribution", "My contribution", [c && c.mine && c.mine.length ? h("div", { class: "contrib" }, h("div", {}, h("h3", { class: "mono" }, "Mine"), h("ul", {}, c.mine.map((t) => h("li", {}, t)))), c.team && c.team.length ? h("div", {}, h("h3", { class: "mono" }, c.teamLabel || "Team"), h("ul", {}, c.team.map((t) => h("li", {}, t)))) : null) : null]);
   add("results", "Testing and results", [(p.results || []).length ? h("div", { class: "stats2" }, p.results.map((r) => h("div", {}, h("b", {}, r.v), h("span", {}, r.l)))) : null, secs.results.map(block), figsAfter("results")]);
   add("limits", "Limitations and next steps", [secs.limits.map(block), figsAfter("limits")]);
-  if ((p.todo || []).length) add("todo", "Still to document", [h("p", { class: "note" }, p.stub ? "This write-up is still being put together. Here is what the finished page will cover." : "Details I still need to add to this page."), h("ul", { class: "todo-list" }, p.todo.map((t) => h("li", {}, t)))]);
+  if (p.stub) add("todo", "Write-up in progress", [h("p", { class: "note" }, "A detailed technical write-up is in progress.")]);
 
   const meta = [["Category", p.type === "hardware" ? "Hardware" : "Software"], p.role ? ["Role", p.role] : null, p.team ? ["Team", p.team] : null, ["Dates", p.dates || String(p.year || "")], ["Status", p.status]].filter((m) => m && m[1]);
   const header = h("header", { class: "pghead" },
@@ -61,6 +61,7 @@
     h("p", { class: "kicker mono" }, "Project " + pad(idx + 1) + " · Case study"),
     h("h1", {}, p.title), h("p", { class: "lead" }, p.tagline || ""),
     h("dl", { class: "meta" }, meta.map(([k, v]) => h("div", {}, h("dt", { class: "mono" }, k), h("dd", {}, v))), (p.tags || []).length ? h("div", { class: "tools" }, h("dt", { class: "mono" }, "Tools"), h("dd", {}, p.tags.map((t) => h("span", { class: "chip" }, t)))) : null),
+    (p.links || []).length ? h("div", { class: "cs-links" }, p.links.map((l, i) => h("a", { class: "btn" + (i === 0 ? " primary" : ""), href: l.href }, l.label + " ↗"))) : null,
     heroFig ? figure(heroFig) : null);
 
   const toc = h("nav", { class: "toc", "aria-label": "On this page" }, h("p", { class: "mono" }, "On this page"), out.map((s, i) => h("a", { href: "#" + s.id }, h("i", { class: "mono" }, pad(i + 1)), s.title)));
@@ -87,7 +88,4 @@
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links2.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id)); }), { rootMargin: "-30% 0px -60% 0px" });
     out.forEach((s) => io.observe(s.node));
   }
-  const lenis = window.Lenis && !reduce ? new window.Lenis({ lerp: 0.09 }) : null;
-  if (lenis) { const tick = (t) => { lenis.raf(t); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
-  toc.addEventListener("click", (e) => { const a = e.target.closest("a"); if (!a) return; e.preventDefault(); const t = document.querySelector(a.getAttribute("href")); if (t) lenis ? lenis.scrollTo(t, { offset: -24 }) : t.scrollIntoView({ behavior: reduce ? "auto" : "smooth" }); });
 })();

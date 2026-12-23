@@ -3,11 +3,11 @@
 (() => {
   "use strict";
   const cv = document.getElementById("probe-cv"); if (!cv) return;
-  const hero = document.getElementById("top"), box = document.getElementById("probe"), read = document.getElementById("probe-read");
+  const box = document.getElementById("probe"), read = document.getElementById("probe-read");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ctx = cv.getContext("2d");
   const dim = document.createElement("canvas"), bright = document.createElement("canvas"), mask = document.createElement("canvas"), tmp = document.createElement("canvas");
-  let W = 0, H = 0, dpr = 1, g = 0, geo = null, run = false, last = 0, t = 0;
+  let W = 0, H = 0, dpr = 1, g = 0, geo = null, run = false, raf = 0, visible = true, last = 0, t = 0;
   const ptr = { x: 0, y: 0, tx: 0, ty: 0, on: false }, ripples = [], pulses = [];
 
   function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -68,7 +68,7 @@
   }
 
   function size() {
-    dpr = Math.min(1.5, devicePixelRatio || 1); W = Math.round(box.clientWidth); H = Math.round(box.clientHeight); if (!W) return;
+    dpr = Math.min(1.25, devicePixelRatio || 1); W = Math.round(box.clientWidth); H = Math.round(box.clientHeight); if (!W) return;
     for (const c of [cv, mask, tmp]) { c.width = W * dpr; c.height = H * dpr; }
     build(); if (!ptr.on) { ptr.x = ptr.tx = W * .5; ptr.y = ptr.ty = H * .4; }
     draw(0);
@@ -101,15 +101,15 @@
     read.textContent = "X " + String(Math.round(ptr.x / W * 100)).padStart(3, "0") + "  Y " + String(Math.round(ptr.y / H * 100)).padStart(3, "0");
   }
 
-  function frame(now) { if (!run) return; const dt = Math.min(.05, (now - last) / 1000); last = now; draw(dt); requestAnimationFrame(frame); }
-  function start() { if (run || reduce || document.hidden) return; run = true; last = performance.now(); requestAnimationFrame(frame); }
-  const stop = () => { run = false; };
+  function frame(now) { if (!run) return; if (now - last >= 32) { const dt = Math.min(.05, (now - last) / 1000); last = now; draw(dt); } raf = requestAnimationFrame(frame); }
+  function start() { if (run || reduce || document.hidden || !visible) return; run = true; last = performance.now(); raf = requestAnimationFrame(frame); }
+  const stop = () => { run = false; cancelAnimationFrame(raf); };
   const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  hero.addEventListener("pointermove", (e) => { const [x, y] = pos(e); ptr.tx = x; ptr.ty = y; ptr.on = true; if (reduce) draw(.016); });
-  hero.addEventListener("pointerleave", () => { ptr.on = false; });
-  hero.addEventListener("pointerdown", (e) => { const [x, y] = pos(e); ripples.push({ x, y, r: 0 }); ptr.tx = x; ptr.ty = y; ptr.on = true; if (reduce) draw(.016); });
+  box.addEventListener("pointermove", (e) => { const [x, y] = pos(e); ptr.tx = x; ptr.ty = y; ptr.on = true; if (reduce) draw(.016); });
+  box.addEventListener("pointerleave", () => { ptr.on = false; });
+  box.addEventListener("pointerdown", (e) => { const [x, y] = pos(e); ripples.push({ x, y, r: 0 }); ptr.tx = x; ptr.ty = y; ptr.on = true; if (reduce) draw(.016); });
   window.addEventListener("resize", size);
   document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
-  if ("IntersectionObserver" in window) new IntersectionObserver((es) => (es[0].isIntersecting ? start() : stop())).observe(box); else start();
+  if ("IntersectionObserver" in window) new IntersectionObserver((es) => { visible = es[0].isIntersecting; visible ? start() : stop(); }).observe(box); else start();
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(size); size();
 })();

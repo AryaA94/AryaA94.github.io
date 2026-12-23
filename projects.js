@@ -6,7 +6,8 @@ window.PROFILE = {
   "role": "Electrical Engineering, AI Systems option · Western University",
   "location": "London, Ontario",
   "mascot": "",
-  "intro": "Electrical engineering student at Western. I build hardware that senses things and software that makes sense of it. This is everything I've made so far.",
+  "portfolioFeatured": ["mini-spice", "cnc-tool-wear", "gcode-sim", "spi-master-verif", "can-isotp-c", "westerndle"],
+  "intro": "I’m a second-year Electrical Engineering student at Western University, studying AI systems and building electronics, embedded tools, and full-stack software.",
   "nowRunning": [
     {
       "label": "CNC tool-wear monitor",
@@ -38,15 +39,27 @@ window.PROFILE = {
     },
     {
       "title": "CNC programming co-op",
-      "org": "[Company name]",
-      "dates": "[Dates]",
+      "org": "",
+      "dates": "Four-month co-op",
       "body": "Wrote G-code for CNC mills every day. That turned into gcode-sim, and then the CNC tool-wear monitor."
+    },
+    {
+      "title": "Western Formula Racing",
+      "org": "Western University design team",
+      "dates": "",
+      "body": ""
+    },
+    {
+      "title": "Western Baja Racing",
+      "org": "Western University design team",
+      "dates": "",
+      "body": ""
     },
     {
       "title": "Open to roles",
       "org": "",
       "dates": "Now",
-      "body": "Open to co-op and internship roles."
+      "body": "Seeking a four-month Summer 2027 co-op (May–August)."
     }
   ],
   "about": {
@@ -58,7 +71,7 @@ window.PROFILE = {
     "now": [
       "Studying Electrical Engineering at Western",
       "Training an on-device model for the tool-wear monitor",
-      "Open to co-op and internship roles"
+      "Seeking Summer 2027 co-op · May–August"
     ]
   },
   "email": "aryaanandawork@gmail.com",

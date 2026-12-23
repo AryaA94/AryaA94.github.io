@@ -40,7 +40,7 @@
   /* ---------- text from profile ---------- */
   $("#lede").textContent = F.intro || "";
   const now = (F.about && F.about.now) || [];
-  $("#status").textContent = (now.find((t) => /open to/i.test(t)) || "").replace(/^./, (m) => m.toUpperCase());
+  $("#status").textContent = (now.find((t) => /open to|seeking/i.test(t)) || "").replace(/^./, (m) => m.toUpperCase());
   const lk = (n) => ((F.links || []).find((l) => l.label === n) || {}).href;
   for (const [id, n] of [["#gh", "GitHub"], ["#li", "LinkedIn"]]) { const a = $(id), u = lk(n); if (u) { a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; } else a.remove(); }
 
@@ -54,7 +54,7 @@
   // portrait slot: shows PROFILE.photo if set, otherwise a quiet placeholder
   $("#portrait").append(F.photo ? h("img", { src: F.photo, alt: "Portrait of " + (F.name || "me"), loading: "lazy" }) : h("div", { class: "pt-ph mono" }, h("b", {}, "AA"), h("span", {}, "[Add a photo: set PROFILE.photo in projects.js]")));
   const building = P.filter((p) => !p.stub && /^in progress/i.test(p.status || "")).map((p) => p.title).join(", ");
-  for (const [k, v] of [["Part", F.name], ["Package", F.role], ["Location", F.location], ["Focus", "Hardware, and the software around it"], ["Building", building], ["Status", ((F.about && F.about.now) || []).find((t) => /open to/i.test(t))]]) if (v) $("#sc-rows").append(h("div", {}, h("dt", { class: "mono" }, k), h("dd", {}, v)));
+  for (const [k, v] of [["Name", F.name], ["Program", F.role], ["Location", F.location], ["Focus", "Hardware, and the software around it"], ["Building", building], ["Status", ((F.about && F.about.now) || []).find((t) => /open to|seeking/i.test(t))]]) if (v) $("#sc-rows").append(h("div", {}, h("dt", { class: "mono" }, k), h("dd", {}, v)));
   for (const n of F.nowRunning || []) {
     const li = h(n.slug ? "button" : "div", { class: "proc" + (n.open ? " open" : ""), type: n.slug ? "button" : null }, h("span", { class: "led" }), h("span", { class: "pt" }, h("b", {}, n.label), h("small", {}, n.detail)), n.slug ? h("span", { class: "go" }, "→") : null);
     if (n.slug) li.addEventListener("click", () => go("p/" + n.slug));
@@ -63,51 +63,74 @@
 
   const email = F.email || "";
   $("#email").textContent = email;
-  const gmail = "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(email);
+  const gmail = "mailto:" + email;
   $("#contact-actions").append(
-    h("a", { class: "btn primary", href: gmail }, "Open in Gmail"),
+    h("a", { class: "btn primary", href: gmail }, "Email me"),
     ...(F.links || []).map((l) => h("a", { class: "btn ghost-btn", href: l.href }, l.label + " ↗"))
   );
 
   /* ---------- project cards ---------- */
   const grid = $("#grid");
-  const ref = (i) => "P" + String(i + 1).padStart(2, "0");
-  const motifEl = (slug) => { if (!window.MOTIFS || !MOTIFS[slug]) return null; const d = document.createElement("span"); d.className = "card-motif"; d.setAttribute("aria-hidden", "true"); d.innerHTML = MOTIFS[slug]; return d; };
-  P.forEach((p, i) => {
-    const specs = (p.specs || []).slice(0, 3);
-    const card = h("button", { class: "pcard card", "data-extra": p.featured ? null : "1", type: "button", "data-type": p.type, "data-slug": p.slug, "aria-label": "Open " + p.title },
-      p.cover ? h("div", { class: "cover", style: "background-image:url('" + encodeURI(safe(p.cover)) + "')", role: "img", "aria-label": p.title }) : null,
-      h("div", { class: "p-top mono" }, h("span", {}, ref(i) + " · " + (p.year || "")), motifEl(p.slug), h("span", { class: "p-type " + p.type }, p.type)),
-      h("h3", {}, p.title),
-      h("p", { class: "tag" }, p.tagline || ""),
-      specs.length ? h("dl", { class: "p-specs" }, specs.map(([k, v]) => h("div", {}, h("dt", { class: "mono" }, k), h("dd", {}, v)))) : null,
-      h("div", { class: "p-foot mono" }, h("span", {}, p.status || ""), h("span", { class: "p-open" }, "Case study →"))
+  const featured = F.portfolioFeatured || P.filter(p => p.featured).map(p => p.slug);
+  const ordered = [...featured.map(slug => P.find(p => p.slug === slug)).filter(Boolean), ...P.filter(p => !featured.includes(p.slug))];
+  const motifEl = slug => {
+    if (!window.MOTIFS || !MOTIFS[slug]) return null;
+    const d = document.createElement("span");
+    d.className = "card-motif"; d.setAttribute("aria-hidden", "true"); d.innerHTML = MOTIFS[slug]; return d;
+  };
+  for (const p of ordered) {
+    const figure = (p.figures || []).find(f => f.type === "image" && f.src);
+    const cover = p.cover || figure?.src;
+    const motif = motifEl(p.slug);
+    const tags = (p.tags || []).slice(0, 3);
+    const result = (p.results || [])[0];
+    const metric = result ? result.v + " " + result.l : (p.specs || [])[0]?.[1];
+    const card = h("a", { class: "pcard card", href: "project.html?p=" + encodeURIComponent(p.slug), "data-type": p.type, "data-slug": p.slug, "aria-label": "View " + p.title },
+      h("div", { class: "project-visual" + (cover ? " has-image" : "") },
+        cover ? h("img", { src: cover, alt: figure?.caption || p.title, loading: "lazy", decoding: "async" }) : motif,
+        cover ? null : h("span", { class: "visual-label mono" }, "Technical illustration")),
+      h("div", { class: "project-copy" },
+        h("div", { class: "p-top" }, h("span", { class: "p-type" }, p.type === "hardware" ? "Hardware" : "Software"), h("span", { class: "project-status" }, p.status || "")),
+        h("h3", {}, p.title),
+        h("p", { class: "tag" }, p.tagline || ""),
+        metric ? h("p", { class: "project-evidence" }, metric) : null,
+        h("div", { class: "project-tags" }, tags.map(t => h("span", {}, t))),
+        h("div", { class: "p-foot" }, h("span", {}, p.year || ""), h("span", { class: "p-open" }, "View case study ↗"))
+      )
     );
-    card.addEventListener("click", () => go("p/" + p.slug));
-    card.addEventListener("pointermove", (e) => { const r = card.getBoundingClientRect(); card.style.setProperty("--mx", e.clientX - r.left + "px"); card.style.setProperty("--my", e.clientY - r.top + "px"); });
     grid.append(card);
-  });
-  // a featured (wide) first card only when the visible count is odd, so rows stay full
+  }
+  let filter = "selected", activeTag = null;
+  const searchInput = $("#project-search"), count = $("#project-count");
+  const buttons = $$("#filters button");
+  const setFilter = value => {
+    filter = value; buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.f === value))); layout();
+  };
   function layout() {
-    const vis = $$(".pcard").filter((c) => !c.hidden && !c.dataset.tagmiss && (grid.classList.contains("all") || !c.dataset.extra));
-    $$(".pcard").forEach((c) => c.classList.remove("is-first"));
-    if (vis.length % 2 === 1) vis[0].classList.add("is-first");
+    const q = searchInput.value.toLowerCase().trim();
+    let n = 0;
+    $$(".pcard").forEach(c => {
+      const p = P.find(x => x.slug === c.dataset.slug);
+      const text = [p.title, p.tagline, p.type, p.status, ...(p.tags || [])].join(" ").toLowerCase();
+      const matched = (!q || q.split(/\s+/).every(w => text.includes(w))) &&
+        (!activeTag || (p.tags || []).includes(activeTag)) &&
+        (filter === "all" || (filter === "selected" ? featured.includes(p.slug) : p.type === filter));
+      c.hidden = !matched; if (matched) n++;
+    });
+    count.textContent = n + " of " + P.length + " projects";
+    $("#project-empty").hidden = n !== 0;
+    more.hidden = filter !== "selected";
+    $("#h-projects").textContent = filter === "selected" ? "Selected work" : "Project archive";
   }
-  $("#filters").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-f]"); if (!b) return;
-    $$("#filters button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    $$(".pcard").forEach((c) => { c.hidden = b.dataset.f !== "all" && c.dataset.type !== b.dataset.f; });
-    layout();
-  });
-  layout(); AA.layout = layout;
-  const extras = P.filter((p) => !p.featured).length;
-  if (extras) {
-    const more = h("button", { type: "button", class: "btn more-btn", "aria-expanded": "false" }, "Show " + extras + " more projects");
-    grid.after(more);
-    const setAll = (on) => { grid.classList.toggle("all", on); more.setAttribute("aria-expanded", String(on)); more.textContent = on ? "Show fewer" : "Show " + extras + " more projects"; layout(); };
-    more.addEventListener("click", () => setAll(!grid.classList.contains("all")));
-    AA.showAll = () => setAll(true);
-  }
+  const more = h("button", { type: "button", class: "btn more-btn" }, "Explore all " + P.length + " projects →");
+  $("#project-empty").after(more);
+  more.addEventListener("click", () => setFilter("all"));
+  $("#filters").addEventListener("click", e => { const b = e.target.closest("button[data-f]"); if (b) setFilter(b.dataset.f); });
+  searchInput.addEventListener("input", () => { if (searchInput.value && filter === "selected") setFilter("all"); else layout(); });
+  AA.showAll = () => setFilter("all");
+  AA.setTag = t => { activeTag = t; searchInput.value = ""; setFilter("all"); };
+  AA.layout = layout;
+  layout();
 
   /* ---------- routing: #p/slug opens a project, other hashes are sections ---------- */
   // projects open as their own case-study page; everything else is a section of this page
@@ -119,8 +142,6 @@
   if ("IntersectionObserver" in window) {
     const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a) => a.classList.toggle("on", a.dataset.s === e.target.id)); }), { rootMargin: "-40% 0px -55% 0px" });
     $$("main section.block").forEach((s) => so.observe(s));
-    const ro = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); ro.unobserve(e.target); } }), { threshold: .08 });
-    $$(".block-head, .grid > *, .lab, .about > *, .contact").forEach((el) => { el.classList.add("rv"); ro.observe(el); });
   }
 
   /* ---------- command palette ---------- */
@@ -128,12 +149,12 @@
   let items = [], sel = 0, palOpener = null;
   const actions = () => [
     ...P.map((p) => ({ label: p.title, hint: "Project · " + p.type, slug: p.slug, run: () => go("p/" + p.slug) })),
-    ...[["Projects", "projects"], ["Lab", "lab"], ["About", "about"], ["Contact", "contact"]].map(([l, id]) => ({ label: l, hint: "Section", run: () => { go(id); } })),
+    ...[["Projects", "projects"], ["Experience", "log"], ["Lab", "lab"], ["About", "about"], ["Contact", "contact"]].map(([l, id]) => ({ label: l, hint: "Section", run: () => { go(id); } })),
     { label: "Lab: Circuit solver", hint: "Lab", run: () => AA.openTab && AA.openTab("spice") },
     { label: "Lab: Toolpath viewer", hint: "Lab", run: () => AA.openTab && AA.openTab("path") },
     { label: "Lab: RC filter", hint: "Lab", run: () => AA.openTab && AA.openTab("rc") },
     { label: "Lab: LED cube designer", hint: "Lab", run: () => AA.openTab && AA.openTab("cube") },
-    { label: "3D workbench", hint: "Page", run: () => { location.href = "board.html"; } },
+    { label: "3D workbench", hint: "Page", run: () => { location.href = "board.html?explore"; } },
     ...(F.links || []).map((l) => ({ label: l.label, hint: "Link", run: () => window.open(safe(l.href), "_blank", "noopener,noreferrer") })),
   ];
   // forgiving search: substring, then in-order letters, then close spellings; remembers what you use
@@ -167,7 +188,7 @@
     const box = $(".palette", pal), src = $("#open-palette").offsetParent ? $("#open-palette") : palOpener;
     if (!reduce && box.animate && src && src.getBoundingClientRect) {
       const a = src.getBoundingClientRect(), b = box.getBoundingClientRect();
-      box.animate([{ transform: "translate(" + (a.left + a.width / 2 - b.left - b.width / 2) + "px," + (a.top + a.height / 2 - b.top - b.height / 2) + "px) scale(" + a.width / b.width + "," + Math.max(.08, a.height / b.height) + ")", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 520, easing: "cubic-bezier(.22,.9,.25,1)" });
+      box.animate([{ transform: "translate(" + (a.left + a.width / 2 - b.left - b.width / 2) + "px," + (a.top + a.height / 2 - b.top - b.height / 2) + "px) scale(" + a.width / b.width + "," + Math.max(.08, a.height / b.height) + ")", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 180, easing: "cubic-bezier(.2,.7,.2,1)" });
     }
   }
   function closePal() { if (pal.hidden) return; pal.hidden = true; if (palOpener && palOpener.focus) palOpener.focus(); }

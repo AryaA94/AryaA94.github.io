@@ -60,9 +60,10 @@ try {
 // resolution adapts to the device: start a bit low on phones, then step up or
 // down from measured frame times (see adaptQuality in the main loop)
 // a pixel budget keeps very large windows from rendering millions of pixels per frame
-const PIXEL_BUDGET = lite ? 1.1e6 : 1.5e6;
-const MAX_DPR = Math.max(0.6, Math.min(devicePixelRatio || 1, lite ? 1.5 : 2, Math.sqrt(PIXEL_BUDGET / (innerWidth * innerHeight))));
-const MIN_DPR = Math.min(lite ? 0.7 : 0.85, MAX_DPR);
+const PIXEL_BUDGET = lite ? 0.9e6 : 1.5e6;
+const viewportDpr = () => Math.max(0.6, Math.min(devicePixelRatio || 1, lite ? 1.5 : 2, Math.sqrt(PIXEL_BUDGET / (innerWidth * innerHeight))));
+let MAX_DPR = viewportDpr();
+let MIN_DPR = Math.min(lite ? 0.7 : 0.85, MAX_DPR);
 // quality tier: 0 = everything, 1 = no shadows, 2 = also no outlines.
 // What worked last visit is remembered so the next one starts smooth.
 const saved = FIXED ? null : (() => { try { return JSON.parse(store.get("aa-gfx") || "null"); } catch { return null; } })();
@@ -86,7 +87,11 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(BG);
 scene.fog = new THREE.Fog(BG, 750, 1900);
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const room = new RoomEnvironment();
+const environmentTarget = pmrem.fromScene(room, 0.04);
+scene.environment = environmentTarget.texture;
+room.dispose();
+pmrem.dispose();
 scene.environmentIntensity = 0.5;
 const BENCH_Y = -62; // bench top, under the vise
 
@@ -124,7 +129,7 @@ scene.add(key);
 // bloom makes the LEDs, traces and screens glow; skipped on phones
 let composer = null;
 const tiltPasses = [];
-if (!lite && tier === 0) {
+if (!lite && tier === 0 && (FIXED || (saved && saved.v === 3 && saved.tier === 0 && saved.dpr >= 1))) {
   // the composer's own target needs MSAA, or edges come out jagged
   const target = new THREE.WebGLRenderTarget(innerWidth * dpr, innerHeight * dpr, { type: THREE.HalfFloatType, samples: 4 });
   composer = new EffectComposer(renderer, target);
@@ -198,6 +203,9 @@ function syncBanner() {
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
+  MAX_DPR = viewportDpr(); MIN_DPR = Math.min(lite ? .7 : .85, MAX_DPR);
+  dpr = clamp(dpr, MIN_DPR, MAX_DPR);
+  if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
   renderer.setSize(w, h, false);
   if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); for (const ps of tiltPasses) ps.uniforms.delta.value.set(1 / w, 1 / h); }
   camera.aspect = w / h;
@@ -1857,7 +1865,8 @@ function updateTags() {
     const lift = t.sy - y;
     t.btn.classList.toggle("lifted", lift > 1);
     if (lift > 1) t.btn.style.setProperty("--lead", `${lift.toFixed(0)}px`);
-    t.el.style.transform = `translate(${t.sx.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    const transform = `translate(${t.sx.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    if (t.lastTransform !== transform) { t.el.style.transform = transform; t.lastTransform = transform; }
   }
 }
 // a one-time hint when the board first appears
@@ -2006,10 +2015,11 @@ $("#replay").addEventListener("click", () => {
 const anims = [];
 let last = performance.now();
 const tmp = new THREE.Vector3();
-let lastActive = 0, lastRender = 0, frameN = 0, prevGap = 0;
+let lastActive = 0, lastRender = 0, frameN = 0, prevGap = 0, lastPick = 0;
 const touch = () => { lastActive = performance.now(); };
 controls.addEventListener("change", touch);
 canvas.addEventListener("pointerdown", touch);
+canvas.addEventListener("pointermove", touch, { passive: true });
 addEventListener("wheel", touch, { passive: true });
 // measure real frame times and trade resolution for smoothness
 // ignore the first seconds: shader compiles and texture uploads make a few long frames
@@ -2017,7 +2027,10 @@ const perf = { t0: performance.now(), frames: 0, sum: 0, cool: performance.now()
 function saveGfx() { store.set("aa-gfx", JSON.stringify({ v: 3, dpr, tier })); }
 // tier 0: everything. 1: no shadows. 2: no shadows and no outlines.
 function applyTier() {
-  if (tier > 0 && composer) { composer = null; tiltPasses.length = 0; }
+  if (tier > 0 && composer) {
+    for (const pass of composer.passes) pass.dispose?.();
+    composer.dispose(); composer = null; tiltPasses.length = 0;
+  }
   const shadows = tier < 1;
   if (renderer.shadowMap.enabled !== shadows) {
     renderer.shadowMap.enabled = shadows;
@@ -2054,9 +2067,10 @@ function adaptQuality(now, ms) {
 const animatedParts = () => [...parts, sw.part];
 let allParts = null;
 function tick(now) {
+  if (document.hidden) { last = now; lastRender = now; return; }
   // About covers the whole screen: nothing to draw behind it
   if (aboutOpen && oledEl.classList.contains("on") && !camTween) { last = now; return; }
-  const busy = state.phase !== "board" || camTween || asm.active || anims.length > 0 || now - lastActive < 700 || !!state.hovered;
+  const busy = state.phase !== "board" || camTween || asm.active || anims.length > 0 || now - lastActive < 700;
   // when nothing is moving, idle frames run at 30 fps (the trace pulses still move), the schematic at 10
   const minGap = state.view === "schematic" ? 95 : !busy ? 31 : 0;
   if (now - lastRender < minGap) return;
@@ -2128,7 +2142,7 @@ function tick(now) {
   for (const g of glows) g.sp.material.opacity = Math.min(1, g.mat.emissiveIntensity / 3) * 0.85;
 
   // hover / lift
-  if (state.phase === "board" && pointerIn && !camTween) setHover(pick());
+  if (state.phase === "board" && pointerIn && !camTween && now - lastPick >= 32) { lastPick = now; setHover(pick()); }
   let moving = false;
   for (const part of allParts) {
     if (part.carried) continue;
@@ -2162,7 +2176,9 @@ function tick(now) {
   if (state.phase === "intro" ? !lite || frameN % 2 === 0 : moving || anims.length > 0) markShadows();
   updateTags();
   if (window.__gfxFrame) window.__gfxFrame();
-  if (composer && state.view !== "xray") composer.render(); else renderer.render(scene, camera);
+  if (state.view !== "schematic") {
+    if (composer && state.view !== "xray") composer.render(); else renderer.render(scene, camera);
+  }
 }
 
 /* ================= start ================= */
@@ -2205,14 +2221,19 @@ if (new URLSearchParams(location.search).has("stats")) {
   window.__gfxFrame = () => { snap = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.info.reset(); };
 }
 renderer.setAnimationLoop(tick);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) renderer.setAnimationLoop(null);
+  else { last = lastRender = performance.now(); perf.t0 = last; perf.frames = 0; perf.sum = 0; perf.cool = last + 1500; renderer.setAnimationLoop(tick); }
+});
 
 // the machining plays automatically the first time this browser ever opens the workbench;
 // after that it goes straight to the finished board ("Machine it again" still replays it)
 {
   let seen = false;
   try { seen = localStorage.getItem("aa-3d-seen") === "1"; localStorage.setItem("aa-3d-seen", "1"); } catch (e) {}
-  if (seen && state.phase === "intro" && !/[?&]intro\b/.test(location.search)) skip();
+  const flags = new URLSearchParams(location.search);
+  if ((flags.has("explore") || (seen && !flags.has("intro"))) && state.phase === "intro") skip();
 }
 const startHash = location.hash;
 if (/^#\/(?:p\/)?[\w-]+$/.test(startHash)) route(startHash);
-else if (reduced || store.get("aa-machined")) setTimeout(skip, 50);
+else if (reduced || (store.get("aa-machined") && !new URLSearchParams(location.search).has("intro"))) setTimeout(skip, 50);
