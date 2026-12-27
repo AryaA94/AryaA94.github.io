@@ -1335,6 +1335,7 @@ boardRoot.add(outline);
 
 /* ================= state, power, interaction ================= */
 
+let shiftMask = null;
 const state = { phase: "intro", powered: false, front: 0, view: "board", selected: null, hovered: null, autoPower: null, boardReady: false };
 const body = document.body;
 
@@ -2056,6 +2057,7 @@ function tick(now) {
         if (mode === 0) lit = L.l === Math.floor(t * 3) % 3;
         else if (mode === 1) lit = (L.c + L.r + L.l) % 3 === Math.floor(t * 4) % 3;
         else lit = L.l * 9 + L.r * 3 + L.c === Math.floor(t * 9) % 27;
+        if (shiftMask !== null) lit = shiftMask & (1 << (3*L.r+L.c));
         L.mat.emissiveIntensity = on && lit ? 3.2 : 0;
       }
     }
@@ -2185,3 +2187,109 @@ if(embedded) addEventListener("message",event=>{
 }
 const startHash = location.hash;
 if (/^#\/(?:p\/)?[\w-]+$/.test(startHash)) route(startHash);
+
+// Optional workshop shift. Free exploration stays available throughout.
+if (!embedded) {
+  const css = document.createElement('style');
+  css.textContent = `
+  #shiftLaunch,#shift {color:#eeeef5;background:#181b21f5;border:1px solid #ffffff24;font:15px/1.5 Archivo, sans-serif;border-radius:18px;box-shadow:0 14px 50px #0005}
+  #shiftLaunch{position:fixed;z-index:35;left:16px;top:clamp(94px,16vh,150px);padding:10px 16px;border-radius:30px}
+  body:not(.phase-board) #shiftLaunch,body:has(#panel:not([hidden]),#oled:not([hidden])) #shiftLaunch{display:none}
+  #shift{margin:auto;width:min(430px,94vw);max-height:88dvh;padding:24px;box-sizing:border-box}
+  #shift::backdrop{background:#06080d66}
+  #shift header,#shift .pair{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #shift header,#shift small{color:#a3e5cc;font:12px monospace;letter-spacing:1px}
+  #shift h2{font-size:26px;margin:22px 0 10px;line-height:1.1}
+  #shift p{color:#c1c5d0;margin:12px 0 20px}
+  #shift button,#shift a{display:block;padding:10px 14px;border-radius:10px;color:inherit;background:#ffffff0d;text-decoration:none;margin:6px 0;text-align:left}
+  #shift button:hover,#shift a:hover{background:#ffffff20}
+  #shift .go{background:#afe6cf;color:#102820;font-weight:600;width:100%;margin-top:18px;text-align:center}
+  #shift .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:44%}
+  #shift .grid>*{aspect-ratio:1;margin:0;border-radius:8px;background:#323640;padding:0}
+  #shift .grid .lit{background:#a9caff;box-shadow:0 0 12px #538cff66}
+  #shift input,#shift canvas{width:100%;accent-color:#afe6cf}
+  #shift canvas{background:#0c1618;border-radius:10px}
+  #shift output{display:block;color:#afe6cf;font:14px monospace;margin-top:12px}
+  `;
+  document.head.append(css);
+  const launch=document.createElement('button'), d=document.createElement('dialog');
+  launch.id='shiftLaunch'; d.id='shift'; d.setAttribute('aria-labelledby','task');
+  document.body.append(launch,d);
+  d.addEventListener('keydown',e=>e.stopPropagation());
+  const key='arya-shift-v1';
+  let step=Number(store.get(key))||0;
+  if(!Number.isInteger(step)||step<0||step>5)step=0;
+  function save(n){
+    step=n;store.set(key,String(n));
+    launch.textContent=n===5?'✓ Shift complete':n?'Resume shift · '+n+'/5':'Play workshop';
+  }
+  save(step);
+  const titles=['First shift','Machine the fixture','Tune the circuit','Light the cube','Boot the terminal','Workshop online'];
+  const q=s=>d.querySelector(s);
+  function show(){
+    d.innerHTML='<header>WORKSHOP &nbsp; '+step+' / 5<button id="free">Explore freely ×</button></header><h2 id="task">'+titles[step]+'</h2><div id="station"></div><output role="status"></output>';
+    q('#free').onclick=()=>d.close();
+    const station=q('#station'), note=t=>q('output').textContent=t;
+    function action(label,fn,primary=false){
+      const b=document.createElement('button');b.textContent=label;b.onclick=fn;
+      if(primary)b.className='go';station.append(b);return b;
+    }
+    function link(slug,name){
+      const a=document.createElement('a');a.href='project.html?p='+slug;a.textContent=name+' ↗';a.target='_blank';a.rel='noopener';station.append(a);
+    }
+    function advance(){save(step+1);show()}
+    if(!step){
+      clearTimeout(state.autoPower);if(state.powered)powerOff();
+      station.innerHTML='<p>My bench needs a test run. Bring up the power, cut the aluminium plate and check the electronics. Your progress saves on this device.</p>';
+      action('Flip SW1 · Power on',()=>{powerOn();advance()},true);
+    }else if(step===1){
+      station.innerHTML='<p>The stock is 20 mm thick. The program calls for a 20 mm face mill to flatten the top. Select the matching tool to run the simulation.</p>';
+      for(const size of [6,20,12])action('Ø '+size+' mm '+(size===20?'face mill':'end mill'),()=>{
+        if(size!==20)return note('Check the diameter in the setup sheet.');
+        d.close();
+        const observer=new MutationObserver(()=>{
+          if(!body.classList.contains('phase-board'))return;
+          observer.disconnect();powerOn();save(2);show();
+        });
+        observer.observe(body,{attributes:true,attributeFilter:['class']});
+        $('#replay').click();
+      });
+    }else if(step===2){
+      station.innerHTML='<p>Centre the green trace at 2.50 V. Adjust the lower resistor in a 5 V divider with a fixed 1 kΩ upper resistor.</p><canvas width="680" height="200"></canvas><label>Lower resistance <input type="range" min="100" max="3000" step="100" value="400"></label>';
+      const input=q('input'), c=q('canvas').getContext('2d');
+      const voltage=()=>5*Number(input.value)/(1000+Number(input.value));
+      input.oninput=()=>{
+        c.clearRect(0,0,680,200);
+        for(let i=0;i<680;i+=40){c.fillStyle='#203637';c.fillRect(i,0,1,200);c.fillRect(0,i,680,1)}
+        c.fillStyle='#e8b966';for(let i=0;i<680;i+=16)c.fillRect(i,100,8,2);
+        c.fillStyle='#89ffd2';c.fillRect(0,198-voltage()*39.2,680,4);
+        note(input.value+' Ω  ·  '+voltage().toFixed(2)+' V');
+      };input.oninput();
+      action('Check voltage',()=>voltage()===2.5?advance():note(voltage()<2.5?'Increase the resistance.':'Decrease the resistance.'),true);
+    }else if(step===3){
+      station.innerHTML='<p>Match the left pattern on the right. The same pattern will light all three layers of the cube.</p><div class="pair"><div class="grid"></div>→<div class="grid"></div></div>';
+      let mask=0;const target=341;
+      for(let i=0;i<9;i++){
+        const dot=document.createElement('span');if(target&(1<<i))dot.className='lit';
+        q('.grid').append(dot);
+        const b=action('',()=>{mask^=1<<i;b.setAttribute('aria-pressed',String(b.classList.toggle('lit')));note('')});
+        b.setAttribute('aria-label','LED '+(i+1));b.setAttribute('aria-pressed','false');
+        d.querySelectorAll('.grid')[1].append(b);
+      }
+      action('Upload pattern',()=>{if(mask!==target)return note('Check the corners and centre.');shiftMask=mask;powerOn();advance()},true);
+    }else if(step===4){
+      station.innerHTML='<p>One last check. Launch the program that uses distance and direction to identify a Western campus building.</p>';
+      for(const name of ['mini-spice','Westerndle','Arcadia'])action('> run '+name,()=>name==='Westerndle'?advance():note(name==='Arcadia'?'That’s the game hub. Try the campus game.':'That’s my circuit simulator.'));
+    }else{
+      station.innerHTML='<p>All five checks passed. The bench is yours. Open the project notes or play a round of Westerndle.</p><a href="https://westerndle.onrender.com" target="_blank" rel="noopener">Play Westerndle ↗</a>';
+      link('gcode-sim','G-code simulator');link('mini-spice','Circuit solver');link('led-matrix','LED cube');
+      action('Explore the board',()=>d.close(),true);
+      action('Restart shift',()=>{shiftMask=null;save(0);show()});
+    }
+    if(!d.open)d.showModal();
+    d.scrollTop=0;
+  }
+  d.onclose=()=>{if(!step)powerOn()};
+  launch.onclick=show;
+  if(new URLSearchParams(location.search).has('play')&&state.phase==='board')show();
+}
