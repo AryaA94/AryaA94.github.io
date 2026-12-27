@@ -1566,3 +1566,32 @@ window.PROJECTS = [
     "onBoard": false
   }
 ];
+
+// Short instrument readouts keyed by stable project IDs.
+(() => {
+  const cards = {
+    "mini-spice":["#ffad79","How can I solve the same circuit in a terminal and a browser?","Parse the netlist|Stamp the circuit matrix|Solve and plot the response","Shared solver","Compiling the C++ engine to WebAssembly keeps both versions on the same calculations."],
+    "cnc-tool-wear":["#65dace","Can vibration flag a dull cutter before it spoils a part?","Sample mill vibration|Extract features in windows|Display and log tool health","Local readout","The OLED shows tool health at the machine while CSV files preserve each session."],
+    "modular-box-fan":["#bbabff","How can a grille protect fingers while letting air through?","Model the case from the drawing|Size the triangular openings|Assemble the supplied parts","Triangular grille","Triangles tile densely and fit within the 5 mm opening limit."],
+    "led-matrix":["#8bbdff","How can I address 27 LEDs with limited Uno pins?","Wire the cube|Multiplex the LEDs|Select patterns with a DIP switch","Multiplexing","Sharing pins keeps the cube within the Uno’s GPIO budget."],
+    "epaper-display":["#dfd5ba","How can I put music, weather and my schedule on one screen?","Power the Pi|Select a view with the joystick|Refresh the e-paper screen","Power conversion","The converter brings the 12 V input down to 5 V for the Pi."],
+    "gcode-sim":["#f5ce74","What will a program do before it reaches the mill?","Read the program|Check motion for errors|Estimate time, cost and weight","Preflight checks","Checking the program first lets the operator catch problems before machining."],
+    "spi-master-verif":["#84deba","How can I check that an SPI master follows the protocol?","Drive seeded transactions|Compare outputs with a scoreboard|Check coverage and mutations","Seeded tests","A seed makes random cases reproducible."],
+    "can-isotp-c":["#9fcafa","How do raw CAN bytes translate into physical signals?","Read the frame|Apply byte order and signedness|Scale and offset the signal","Signal definitions","A DBC subset supplies the rules for interpreting each frame."],
+    "rf-test-harness":["#efabce","How can I exercise RF test software without bench instruments?","Start simulated instruments|Run measurements over TCP|Check limits and report","Mock SCPI servers","The drivers can exercise their network interface against simulated equipment."],
+    "purple-plow":["#c5a1ff","How much of a campus path can the robot cover?","Simulate the sweep|Model battery and temperature|Inspect the dashboard","Coverage simulation","The team can inspect the sweep pattern at the concept stage."],
+    "power-systems-toolkit":["#fba596","How can I check my power system calculations?","Solve load flow|Calculate fault currents|Compare against reference cases","Independent checks","Hand calculations and pandapower provide separate points of comparison."],
+    "asset-reliability-dashboard":["#91d6f6","When should maintenance happen in a simulated fleet?","Load C-MAPSS into SQLite|Estimate remaining life|Compare maintenance costs","Simulated fleet","The dataset lets the pipeline connect degradation histories to maintenance estimates."],
+    "model-opt-bench":["#eea8f7","What does CPU inference speed cost in accuracy?","Benchmark the models|Apply CPU optimizations|Compare speed and accuracy","Single test machine","Keeping the hardware fixed makes the comparison easier to interpret."],
+    "dxf-takeoff":["#b2e588","How can a quantity schedule be checked against a drawing?","Read entities by layer|Convert measurements to metres|Export the schedule and markup","Coloured markup","It shows which geometry contributed to the schedule."],
+    "envi-daq":["#7ddeec","What happens when Wi-Fi drops during a logger transfer?","Fetch completed sessions|Resume interrupted downloads|Verify files and log attempts","Resumable transfers","A dropped connection need not restart a whole file."],
+    "noise-floor":["#f3bd88","How can I turn exam revision into a game with friends?","Choose a mode|Answer engineering questions|Score by answer rarity","Rarity scoring","Less common correct answers take the player deeper."],
+    "westerndle":["#d4afff","How can each guess narrow down a mystery campus building?","Guess a building|Compare its attributes|Follow the distance and direction","Compass feedback","A direction gives players a spatial clue alongside the building facts."],
+    "arcadia":["#ff99ac","How can different games share a leaderboard?","Register a game folder|Apply its scoring rule|Compare normalized scores","Common scale","Game-specific rules put scores on a shared 0 to 100 scale."],
+    "wfr-swan-mount":["#a3baff"],"buck-converter":["#ffcf99"],"line-follower":["#93e6d4"]
+  };
+  for (const p of window.PROJECTS) {
+    const [accent,problem,steps,decision,reason] = cards[p.slug] || ["#a78bfa"];
+    Object.assign(p,{accent,problem,steps:steps?.split("|"),decision,reason});
+  }
+})();

@@ -119,6 +119,7 @@
     });
     count.textContent = n + " of " + P.length + " projects";
     $("#project-empty").hidden = n !== 0;
+    grid.dispatchEvent(new Event("filtered"));
     more.hidden = filter !== "selected";
     $("#h-projects").textContent = filter === "selected" ? "Selected work" : "Project archive";
   }

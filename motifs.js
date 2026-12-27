@@ -27,3 +27,4 @@
   };
   window.MOTIFS = MOTIFS;
 })();
+window.MOTIFS["modular-box-fan"] = '<svg viewBox="0 0 240 140" aria-hidden="true"><rect class="m-line" x="60" y="10" width="120" height="120" rx="9"/><circle class="m-axis" cx="120" cy="70" r="50"/>'+Array.from({length:6},(_,i)=>'<path class="m-line draw" transform="rotate('+i*60+' 120 70)" d="M120 61 Q84 39 116 22 Q139 29 124 62Z"/>').join("")+'<circle class="m-dot" cx="120" cy="70" r="7"/></svg>';

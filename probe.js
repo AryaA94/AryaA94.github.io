@@ -12,6 +12,48 @@
 
   function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
+  let mode = "Probe", lastEmit = -1;
+  const packets = [];
+  const modes = document.querySelectorAll("#modes button");
+  modes.forEach((button,i)=>button.onclick=()=>{
+    mode=button.textContent; packets.length=0; lastEmit=-1;
+    modes.forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+    box.querySelector(".probe-hud span").textContent=mode;
+    box.querySelector(".pcb-hint").textContent=["Move to trace · tap to pulse","Move to inject packets","Move to heat nearby traces","Move to scan trace crossings"][i];
+    if(geo) draw(0);
+  });
+  function instrument() {
+    if(mode==="Probe" || mode==="Heat") return;
+    const scan=mode==="Scope", x=ptr.x, y=ptr.y;
+    if(scan) {
+      ctx.strokeStyle="#5fd3a2"; ctx.lineWidth=1.3; ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();
+    }
+    if(scan || t-lastEmit>.16) {
+      lastEmit=t;
+      geo.meta.forEach(({pts,cum,len},m)=>{
+        if(!len) return;
+        for(let i=1;i<pts.length;i++){
+          const [a,b]=pts[i-1], dx=pts[i][0]-a,dy=pts[i][1]-b;
+          if(scan){
+            const k=(x-a)/dx;
+            if(!(k>=0 && k<1)) continue;
+            const v=b+k*dy;
+            ctx.fillStyle="#dcfff1";ctx.fillRect(x-2,v-2,4,4);
+            ctx.beginPath();
+            for(let j=-32;j<=32;j++) ctx.lineTo(x+j,v+9*Math.sin(j*.28+t*6)*Math.exp(-j*j/260));
+            ctx.stroke();
+          } else {
+            const k=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
+            if(Math.hypot(a+k*dx-x,b+k*dy-y)<38 && packets.length<60){
+              const u=(cum[i-1]+k*(cum[i]-cum[i-1]))/len;
+              packets.push({m,u,v:150/len},{m,u,v:-150/len}); break;
+            }
+          }
+        }
+      });
+    }
+  }
+
   function build() {
     const r = rng(11); g = Math.max(14, Math.round(Math.min(W / 24, H / 15))); const N = Math.round(W / g), Mr = Math.round(H / g);
     const P = (c, rw) => [c * g, rw * g];
@@ -42,7 +84,7 @@
     const meta = traces.map((pts) => { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, cum, len: cum[cum.length - 1] }; });
     geo = { ics, traces, pads, labels, meta };
     paint(dim, false); paint(bright, true);
-    pulses.length = 0; for (let i = 0; i < Math.min(16, meta.length); i++) pulses.push({ m: i % meta.length, u: r(), v: .08 + r() * .12 });
+    packets.length=0; pulses.length = 0; for (let i = 0; i < Math.min(16, meta.length); i++) pulses.push({ m: i % meta.length, u: r(), v: .08 + r() * .12 });
   }
 
   function paint(c, hot) {
@@ -90,10 +132,22 @@
     }
     const tc = tmp.getContext("2d"); tc.setTransform(1, 0, 0, 1, 0, 0); tc.globalCompositeOperation = "source-over"; tc.clearRect(0, 0, tmp.width, tmp.height);
     tc.drawImage(bright, 0, 0); tc.globalCompositeOperation = "destination-in"; tc.drawImage(mask, 0, 0);
+    if(mode==="Heat"){
+      tc.globalCompositeOperation="source-in";
+      const heat=tc.createRadialGradient(ptr.x*dpr,ptr.y*dpr,0,ptr.x*dpr,ptr.y*dpr,R*dpr);
+      ["#fff9ba","#ff9052","#fa3970","#843cfa"].forEach((c,i)=>heat.addColorStop(i/3,c));
+      tc.fillStyle=heat;tc.fillRect(0,0,tmp.width,tmp.height);
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(dim, 0, 0); ctx.drawImage(tmp, 0, 0);
     // signal pulses always travel along the copper
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = 10;
-    for (const p of pulses) {
+    instrument();
+    for(let i=packets.length-1;i>=0;i--){
+      const packet=packets[i];packet.u+=dt*packet.v;
+      if(packet.u<0||packet.u>1){packets.splice(i,1);continue;}
+      const [x,y]=pulsePos(packet);ctx.fillStyle="#fff";ctx.fillRect(x-2,y-2,4,4);
+    }
+    if(mode==="Probe") for (const p of pulses) {
       p.u += dt * p.v * (reduce ? 0 : 1); if (p.u > 1) { p.u = 0; p.m = (p.m + 5) % geo.meta.length; }
       const [x, y] = pulsePos(p); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, Math.max(2, g * .1), 0, 6.2832); ctx.fill();
     }
@@ -106,11 +160,11 @@
   function start() { if (run || reduce || document.hidden || !visible) return; run = true; last = performance.now(); raf = requestAnimationFrame(frame); }
   const stop = () => { run = false; cancelAnimationFrame(raf); };
   const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  box.addEventListener("pointermove", (e) => { const [x, y] = pos(e); ptr.tx = x; ptr.ty = y; ptr.on = true; if (reduce) draw(.016); });
+  box.addEventListener("pointermove", (e) => { const [x, y] = pos(e); ptr.tx = x; ptr.ty = y; ptr.on = true; if (reduce) { packets.length=0; lastEmit=-1; draw(0); } });
   box.addEventListener("pointerleave", () => { ptr.on = false; });
   box.addEventListener("pointercancel", () => { ptr.on = false; });
   box.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") ptr.on = false; });
-  box.addEventListener("pointerdown", (e) => { const [x, y] = pos(e); ripples.push({ x, y, r: 0 }); ptr.tx = x; ptr.ty = y; ptr.on = true; if (reduce) draw(.016); });
+  box.addEventListener("pointerdown", (e) => { const [x, y] = pos(e); if(!reduce) ripples.push({ x, y, r: 0 }); ptr.tx = x; ptr.ty = y; ptr.on = true; if (reduce) { packets.length=0; lastEmit=-1; draw(0); } });
   window.addEventListener("resize", size);
   document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
   if ("IntersectionObserver" in window) new IntersectionObserver((es) => { visible = es[0].isIntersecting; visible ? start() : stop(); }).observe(box); else start();

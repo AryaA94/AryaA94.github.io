@@ -134,6 +134,43 @@ if (!lite && tier === 0 && (FIXED || (saved && saved.v === 3 && saved.tier === 0
   const target = new THREE.WebGLRenderTarget(innerWidth * dpr, innerHeight * dpr, { type: THREE.HalfFloatType, samples: 4 });
   composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
+  // Sample the live depth attachment before bloom. Only the full desktop
+  // tier allocates these textures. The composer owns their lifetime.
+  for (const rt of [composer.renderTarget1,composer.renderTarget2]) {
+    rt.depthTexture = new THREE.DepthTexture(rt.width,rt.height,THREE.UnsignedIntType);
+  }
+  const shade = new ShaderPass({
+    uniforms:{tDiffuse:{value:null},depthMap:{value:null},pixel:{value:new THREE.Vector2()},lightUV:{value:new THREE.Vector3()}},
+    vertexShader:`varying vec2 uv0;
+      void main(){uv0=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 uv0;
+      uniform sampler2D tDiffuse,depthMap;
+      uniform vec2 pixel;
+      uniform vec3 lightUV;
+      float depthAt(vec2 u){return 25000.0/(5000.0-texture2D(depthMap,u).x*4995.0);}
+      void main(){
+        vec4 color=texture2D(tDiffuse,uv0);
+        float z=depthAt(uv0), ao=0.;
+        for(int i=0;i<8;i++){
+          float a=float(i)*2.39996;
+          vec2 offset=vec2(cos(a),sin(a))*pixel*(3.+float(i));
+          float dz=z-depthAt(uv0+offset);
+          ao+=smoothstep(.8,5.,dz)*(1.-smoothstep(9.,38.,dz));
+        }
+        vec2 d=(uv0-lightUV.xy)*vec2(pixel.y/pixel.x,1.);
+        float glow=exp(-12.*length(d))*lightUV.z;
+        gl_FragColor=vec4(color.rgb*(1.-.035*ao)+vec3(.12,.067,.032)*glow,color.a);
+      }`
+  });
+  const renderShade=shade.render.bind(shade);
+  shade.render=(renderer,write,read,...args)=>{
+    shade.uniforms.depthMap.value=read.depthTexture;
+    shade.uniforms.pixel.value.set(1/read.width,1/read.height);
+    const uv=shade.uniforms.lightUV.value.copy(lampPool.position).project(camera);
+    uv.set(.5+.5*uv.x,.5+.5*uv.y,Math.abs(uv.z)<1?1:0);
+    renderShade(renderer,write,read,...args);
+  };
+  composer.addPass(shade);
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.28, 0.4, 0.96));
   // tilt-shift: a soft blur toward the top and bottom of the frame, so the
   // bench reads like a miniature and the eye goes to the board

@@ -435,7 +435,8 @@ G0 X0 Y0`,
   function cubeSpin(t) {
     if (!cube.active) { cube.raf = 0; return; }
     cube.ex += (cube.exT - cube.ex) * .12;
-    if (!cube.drag && !reduce) { cube.rot += .004; cubeDraw(); } else if (Math.abs(cube.exT - cube.ex) > .005) cubeDraw();
+    cubeDraw();
+    if (Math.abs(cube.exT - cube.ex) < .005) { cube.ex = cube.exT; cubeDraw(); cube.raf = 0; return; }
     cube.raf = requestAnimationFrame(cubeSpin);
   }
   function cubeRun(on) {
@@ -455,7 +456,7 @@ G0 X0 Y0`,
     $("#cube-del").addEventListener("click", () => { if (cube.frames.length > 1) { cube.frames.splice(cube.idx, 1); cube.idx = Math.min(cube.idx, cube.frames.length - 1); cubeUI(); } });
     $("#cube-clear").addEventListener("click", () => { cube.frames[cube.idx].fill(0); cubeUI(); });
     $("#cube-play").addEventListener("click", () => cubePlay(!cube.playing));
-    $("#cube-explode").addEventListener("click", (e) => { cube.exT = cube.exT ? 0 : 1; e.currentTarget.setAttribute("aria-pressed", String(!!cube.exT)); if (reduce) { cube.ex = cube.exT; cubeDraw(); } });
+    $("#cube-explode").addEventListener("click", (e) => { cube.exT = cube.exT ? 0 : 1; e.currentTarget.setAttribute("aria-pressed", String(!!cube.exT)); if (reduce) { cube.ex = cube.exT; cubeDraw(); } else cubeRun(true); });
     $("#cube-copy").addEventListener("click", () => window.AA.copy(cubeText(), "C array copied"));
     const cv = $("#cube-cv");
     cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); cube.drag = { x: e.clientX, y: e.clientY }; });

@@ -1,10 +1,10 @@
 /* Precision engineering — shared portfolio presentation.
    Deliberately calm, with the bench remaining the experimental experience. */
 :root {
-  --bg:#101113; --bg-2:#141518; --surface:#191b20; --surface-2:#202228;
+  --bg:#07060b; --bg-2:#0c0a13; --surface:#100e19; --surface-2:#211b30;
   --line:#2b2d34; --line-2:#42454f; --ink:#f0f0ed; --ink-2:#b7bac4; --ink-3:#969ba8;
-  --acc:#b3a2f6; --acc-fill:#7861c4; --acc-soft:rgba(179,162,246,.12);
-  --cu:#b3a2f6; --ok:#9ad6b0; --warn:#e8bc82; --plot-bg:#111216; --plot-ink:#f0f0ed;
+  --acc:#a78bfa; --acc-fill:#6d3fc4; --acc-soft:rgba(179,162,246,.12);
+  --cu:#d39a63; --ok:#5fd3a2; --warn:#e8bc82; --plot-bg:#111216; --plot-ink:#f0f0ed;
   --plot-grid:#292b32; --r:12px; --wrap:1240px; --gut:clamp(22px,4.5vw,56px);
   --ease:cubic-bezier(.2,.65,.25,1); --spring:var(--ease); --shadow:none;
 }
@@ -90,7 +90,7 @@ a { text-underline-offset:4px; }
 .project-visual img { display:block; width:100%; height:100%; object-fit:contain; transition:transform .3s var(--ease); }
 .pcard:hover .project-visual img { transform:scale(1.025); }
 .project-visual .card-motif { margin:0; width:70%; height:72%; opacity:.95; }
-.project-visual .card-motif * { animation:none!important; }
+.pcard:not(:hover):not(:focus-visible) .card-motif * { animation:none!important; stroke-dashoffset:0; }
 .project-visual .m-frame { opacity:1; fill:none; stroke:var(--acc); stroke-width:2; }
 .visual-label { position:absolute; bottom:10px; left:12px; color:var(--ink-3); font-size:10px; text-transform:none; }
 .project-copy { display:flex; flex:1; flex-direction:column; gap:10px; padding:22px; min-width:0; }
@@ -122,7 +122,7 @@ a { text-underline-offset:4px; }
 .running .led { animation:none; }
 .foot { margin-top:68px; }
 .palette-wrap { backdrop-filter:none; }
-.palette { background:#191b20; border-radius:12px; }
+.palette { background:#100e19; border-radius:12px; }
 .case-main { padding-top:112px; }
 .case .pghead h1 { animation:none; }
 .case .pghead .motif { opacity:.45; }
@@ -130,7 +130,7 @@ a { text-underline-offset:4px; }
 .case .cs-sec { scroll-margin-top:12px; }
 .case .pghead .kicker,.case .meta dt,.case .cs-sec h2 .mono { color:var(--acc); }
 .case .cs-sec .sub { max-width:none; }
-.case .actionbar { background:#191b20; border-radius:8px; backdrop-filter:none; }
+.case .actionbar { background:#100e19; border-radius:8px; backdrop-filter:none; }
 @media (max-width:1020px) {
   .hero { gap:28px; }
   .brand-name { display:none; }
@@ -232,4 +232,61 @@ a { text-underline-offset:4px; }
 .btn.hold.hold-done:disabled { opacity:1; border-color:var(--acc); }
 @media (prefers-reduced-motion:reduce) {
   .btn.hold .hold-fill { transition:none; }
+}
+
+/* Instrument controls and project stage */
+.hero-visual {background:var(--surface);border-color:#393049}
+.hero-visual .probe {background:radial-gradient(ellipse,#291d43,#0c0914 75%)}
+.probe-hud span:first-child,.ex-label {color:var(--cu);font:500 11px/1.6 var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.name .acc {color:var(--acc)}
+.open {border:1px solid #5fd3a245;border-radius:100px;padding:6px 12px;background:#5fd3a209}
+.selector {display:flex;padding:4px;gap:3px;border:1px solid var(--line);border-radius:10px;background:var(--bg-2)}
+.selector button,.ex-index button {font:500 14px/1.35 var(--body,sans-serif);color:var(--ink-2);padding:10px 13px;border-radius:6px;min-height:40px}
+.selector button {flex:1}
+.selector button:hover,.ex-index button:hover {background:var(--surface-2);color:white}
+.selector button[aria-pressed=true] {background:var(--acc-fill);color:white}
+#modes {margin:12px 16px}
+#modes button {padding-inline:4px}
+#projects .block-head {display:flex;flex-wrap:wrap}
+#views {margin-left:auto}
+#exhibit {display:grid;grid-template-columns:minmax(210px,28%) minmax(0,1fr);background:var(--surface);border:1px solid var(--line-2);border-radius:16px;align-items:start}
+.ex-index {position:sticky;top:100px;max-height:min(72svh,740px);overflow:auto;overscroll-behavior:contain;padding:14px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.ex-index .ex-label {padding:16px 12px 6px}
+.ex-index button {display:block;text-align:left;width:100%}
+.ex-index button[aria-pressed=true] {background:color-mix(in srgb,var(--item) 12%,transparent);color:var(--item);box-shadow:inset 2px 0 var(--item)}
+.ex-panel {border-left:1px solid var(--line);padding:clamp(20px,3vw,46px);display:grid;gap:18px;align-content:start;min-height:min(72svh,740px);background:radial-gradient(ellipse at 70% 25%,color-mix(in srgb,var(--item) 9%,transparent),transparent 65%);overflow-wrap:anywhere}
+.ex-panel h3 {font:600 clamp(28px,3vw,48px)/1.08 var(--display);letter-spacing:-.035em}
+.ex-art {height:clamp(145px,21vh,260px);background-image:radial-gradient(#ffffff18 1px,transparent 1px);background-size:16px 16px;overflow:hidden}
+.ex-art svg {width:100%;height:100%}
+.ex-panel dl,.ex-panel ol {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0;padding:0}
+.ex-panel dl div {display:flex;flex-direction:column-reverse;justify-content:flex-end;border-top:1px solid var(--line-2);padding-top:12px}
+.ex-panel dd {margin:0;color:var(--item);font:600 clamp(16px,1.5vw,24px)/1.2 var(--display)}
+.ex-panel dt,.ex-panel li {font-size:14px;color:var(--ink-2);line-height:1.45}
+.ex-panel li {list-style:none;counter-increment:step}
+.ex-panel ol {counter-reset:step}
+.ex-panel li:before {content:"0" counter(step);display:block;color:var(--cu);font:12px var(--mono);margin-bottom:6px}
+.ex-panel a {justify-self:start}
+.ex-art,.pghead,.pcard {--acc:var(--item,#a78bfa)}
+.pghead h1 {color:var(--item)}
+.pcard:is(:hover,:focus-visible) {border-color:var(--item)}
+.pcard:is(:hover,:focus-visible) .project-visual {background-color:color-mix(in srgb,var(--item) 10%,var(--bg))}
+:is(.motif,.ex-art,.card-motif) * {animation-iteration-count:1!important;animation-fill-mode:forwards!important}
+:focus-visible {outline:2px solid #cbb8ff;outline-offset:2px}
+@media(max-width:740px){
+ #views {margin:0}
+ #exhibit {display:block}
+ .ex-index {position:relative;top:auto;max-height:170px;padding:8px}
+ .ex-panel {border:0;border-top:1px solid var(--line);min-height:0;gap:14px}
+ .ex-panel ol {display:block}
+ .ex-panel li:before {display:inline;margin-right:10px}
+ .ex-panel dl {gap:8px}
+ .ex-panel dt {font-size:12px}
+ #modes {margin:8px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+ .m-line.draw {stroke-dashoffset:0}
+}
+@media(prefers-reduced-transparency:reduce){
+ .topbar,.pal,.actionbar,.hero-visual,.workbench-invite {backdrop-filter:none!important;background:var(--surface)!important}
 }

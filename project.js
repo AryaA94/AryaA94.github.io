@@ -42,16 +42,20 @@
   const block = (s) => h("div", { class: "sub" }, h("h3", {}, s.heading), h("p", {}, s.body));
 
   // the sections, in case-study order; each is skipped when there is nothing real to put in it
+  main.style.setProperty("--item",p.accent);
   const out = [];
   const add = (id, title, nodes) => { const n = nodes.flat(2).filter(Boolean); if (n.length) out.push({ id, title, node: h("section", { class: "cs-sec", id }, h("h2", {}, h("span", { class: "mono" }, pad(out.length + 1)), title), n) }); };
   add("overview", "Overview", [p.summary ? h("p", { class: "big" }, p.summary) : null, figsAfter("overview")]);
-  add("problem", "Problem", [secs.problem.map(block), figsAfter("problem")]);
-  add("approach", "Design approach", [secs.approach.map(block), figsAfter("approach")]);
+  add("problem", "Problem", [secs.problem.length ? secs.problem.map(block) : h("p",{},p.problem||"[Problem statement]"), figsAfter("problem")]);
+  add("role","My role",[h("p",{},p.role||"[Role and team]")]);
+  add("approach", "What I built", [secs.approach.length ? secs.approach.map(block) : h("p",{},p.summary||"[Build details]"), figsAfter("approach")]);
+  add("decisions","Key decisions",[h("p",{},h("strong",{},p.decision||"[Decision]")," · ",p.reason||"[Reason]")]);
   add("specs", "Key specifications", [(p.specs || []).length ? h("dl", { class: "specs" }, p.specs.map(([k, v]) => h("div", {}, h("dt", { class: "mono" }, k), h("dd", {}, v)))) : null]);
   const c = p.contribution;
   add("contribution", "My contribution", [c && c.mine && c.mine.length ? h("div", { class: "contrib" }, h("div", {}, h("h3", { class: "mono" }, "Mine"), h("ul", {}, c.mine.map((t) => h("li", {}, t)))), c.team && c.team.length ? h("div", {}, h("h3", { class: "mono" }, c.teamLabel || "Team"), h("ul", {}, c.team.map((t) => h("li", {}, t)))) : null) : null]);
-  add("results", "Testing and results", [(p.results || []).length ? h("div", { class: "stats2" }, p.results.map((r) => h("div", {}, h("b", {}, r.v), h("span", {}, r.l)))) : null, secs.results.map(block), figsAfter("results")]);
-  add("limits", "Limitations and next steps", [secs.limits.map(block), figsAfter("limits")]);
+  add("results", "Testing and results", [(p.results || []).length ? h("div", { class: "stats2" }, p.results.map((r) => h("div", {}, h("b", {}, r.v), h("span", {}, r.l)))) : secs.results.length ? null : h("p",{},"[Test results and units]"), secs.results.map(block), figsAfter("results")]);
+  add("limits", "Limitations and next steps", [secs.limits.filter(s=>!s.heading.includes("what I'd change")).map(block), figsAfter("limits")]);
+  add("changes","What I'd do differently",[h("p",{},p.slug==="modular-box-fan" ? p.sections.at(-1).body : p.changes||"[Next iteration and reason]")]);
   if (p.stub) add("todo", "Write-up in progress", [h("p", { class: "note" }, "A detailed technical write-up is in progress.")]);
 
   const meta = [["Category", p.type === "hardware" ? "Hardware" : "Software"], p.role ? ["Role", p.role] : null, p.team ? ["Team", p.team] : null, ["Dates", p.dates || String(p.year || "")], ["Status", p.status]].filter((m) => m && m[1]);
