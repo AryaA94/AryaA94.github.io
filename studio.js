@@ -23,6 +23,15 @@
   };
   addEventListener("message",e=>{
     if(e.origin!==location.origin||e.source!==frame.contentWindow) return;
+    if(e.data?.fallback){
+      frame.remove();
+      document.querySelector(".transport").remove();
+      document.querySelector(".studio").append(document.querySelector(".probe-lab .hero-visual"));
+      document.querySelector(".probe-lab").remove();
+      note.textContent="3D unavailable. Select a project below.";
+      window.dispatchEvent(new Event("resize"));
+      return;
+    }
     const {phase:next,open}=e.data||{};
     if(next==="board"||next==="intro"){
       phase=next;
@@ -35,6 +44,7 @@
     if(open==="about"||open==="contact") location.hash=open;
   });
   new IntersectionObserver(([entry])=>{
+    if(!frame.isConnected)return;
     visible=entry.isIntersecting;
     if(visible&&!frame.hasAttribute("src")) frame.src=frame.dataset.src;
     if(phase) send({visible});

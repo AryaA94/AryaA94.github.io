@@ -52,7 +52,8 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 } catch (e) {
-  location.replace("index.html" + location.hash);
+  if(embedded) notifyHome({fallback:true});
+  else location.replace("index.html#projects");
   throw e;
 }
 // resolution adapts to the device: start a bit low on phones, then step up or
@@ -72,7 +73,7 @@ renderer.setPixelRatio(dpr);
 // flat colours: no tone mapping, no environment map, no post-processing passes
 renderer.shadowMap.enabled = tier < 1;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = .79;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap; // shadows only redraw on demand
 // shadows only move when something casting them moves, so they are redrawn on
 // demand (markShadows) instead of every frame
@@ -247,7 +248,7 @@ stockTop.receiveShadow = true;
 scene.add(stockTop);
 
 // the four sides follow the top surface's edge, so facing the top shows on them
-const sideMat = toonMat({ color: 0x9aa3b8, side: THREE.DoubleSide });
+const sideMat = toonMat({ color: 0xb8bdca, roughness:.32,metalness:.85, side: THREE.DoubleSide });
 const strips = [];
 function makeStrip(cells, normal) {
   const n = cells.length, p = new Float32Array(n * 6), nr = new Float32Array(n * 6), idx = [];
@@ -1157,7 +1158,7 @@ function buildExpBoard(eb) {
   const toC = (bx, by) => [(bx + W / 2) * PX, (H / 2 - by) * PX];
   let seed = 31 + eb.k * 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  x.fillStyle = "#3a1d63"; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = "#301555"; x.fillRect(0, 0, c.width, c.height);
   for (let k = 0; k < 900; k++) { x.fillStyle = `rgba(255,255,255,${rnd() * 0.025})`; x.fillRect(rnd() * c.width, rnd() * c.height, 2, 2); }
   const ink = "rgba(244,238,250,.92)", dim = "rgba(244,238,250,.6)";
   const line = (pts, w, col) => { x.strokeStyle = col; x.lineWidth = w * PX; x.lineCap = x.lineJoin = "round"; x.beginPath(); pts.forEach((p, i) => { const [X, Y] = toC(...p); i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.stroke(); };
@@ -1219,7 +1220,7 @@ function buildBoard() {
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
   // purple solder mask, like the boards OSH Park makes
-  x.fillStyle = "#3a1d63"; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = "#301555"; x.fillRect(0, 0, c.width, c.height);
   for (let k = 0; k < 2500; k++) { x.fillStyle = `rgba(255,255,255,${rnd() * 0.025})`; x.fillRect(rnd() * c.width, rnd() * c.height, 2, 2); }
 
   // copper under the mask: decorative fan-out traces and the real nets
@@ -1256,7 +1257,7 @@ function buildBoard() {
     if (part.kind === "qfp" || part.kind === "bga" || part.kind === "soic") {
       const [X, Y] = toC(cx - part.w / 2 + 0.6, by + part.h / 2 - 0.6);
       x.globalAlpha = 0.9; x.fillRect(X, Y, (part.w - 1.2) * PX, (part.h - 1.2) * PX); x.globalAlpha = 1;
-      x.fillStyle = "#3a1d63"; const [X2, Y2] = toC(cx - part.w / 2 + 2, by + part.h / 2 - 2); x.fillRect(X2, Y2, (part.w - 4) * PX, (part.h - 4) * PX); x.fillStyle = "#dcb060";
+      x.fillStyle = "#301555"; const [X2, Y2] = toC(cx - part.w / 2 + 2, by + part.h / 2 - 2); x.fillRect(X2, Y2, (part.w - 4) * PX, (part.h - 4) * PX); x.fillStyle = "#dcb060";
     }
   }
   // silkscreen
@@ -1969,13 +1970,13 @@ function adaptQuality(now, ms) {
   const avg = perf.sum / perf.frames;
   perf.t0 = now; perf.frames = 0; perf.sum = 0;
   if (now < perf.cool) return;
-  perf.slow = avg > 22 ? perf.slow + 1 : 0;
-  if (avg > 22) {
+  perf.slow = avg > 18.5 ? perf.slow + 1 : 0;
+  if (avg > 18.5) {
     // too slow: first lower the resolution, then drop the shadows, then the outlines
     // (the other steps only after two slow readings in a row)
     if (dpr > MIN_DPR) { dpr = Math.max(MIN_DPR, dpr - 0.2); renderer.setPixelRatio(dpr); resize(); }
-    else if (perf.slow < 2 || tier >= 2) return;
-    else { tier++; dpr = Math.min(MAX_DPR, dpr + 0.25); renderer.setPixelRatio(dpr); resize(); applyTier(); }
+    else if (perf.slow < 2 || tier >= 1) return;
+    else { tier++; renderer.setPixelRatio(dpr); resize(); applyTier(); }
     perf.cool = now + 900;
     markShadows();
     saveGfx();
@@ -1994,7 +1995,7 @@ function tick(now) {
   if (aboutOpen && oledEl.classList.contains("on") && !camTween) { last = now; return; }
   const busy = state.phase !== "board" || camTween || asm.active || anims.length > 0 || now - lastActive < 700;
   // when nothing is moving, idle frames run at 30 fps (the trace pulses still move), the schematic at 10
-  const minGap = state.view === "schematic" ? 95 : !busy ? 31 : 0;
+  const minGap = measuring ? 0 : state.view === "schematic" ? 95 : !busy ? 31 : 0;
   if (now - lastRender < minGap) return;
   const frameMs = now - lastRender;
   lastRender = now;
@@ -2036,7 +2037,7 @@ function tick(now) {
   applyViewOffset();
 
   // power flowing through the nets
-  traceUniforms.uTime.value = now / 1000;
+  traceUniforms.uTime.value = reduced ? 0 : now / 1000;
   if (state.powered) state.front = Math.min(maxNetD, state.front + dt * (reduced ? 4000 : 260));
   else state.front += (0 - state.front) * Math.min(1, dt * 6);
   traceUniforms.uFront.value = state.front;
@@ -2097,9 +2098,10 @@ function tick(now) {
   // otherwise only while a part or the switch is moving
   if (state.phase === "intro" ? !lite || frameN % 2 === 0 : moving || anims.length > 0) markShadows();
   updateTags();
-  if (window.__gfxFrame) window.__gfxFrame();
+  
   if (state.view !== "schematic") {
     renderer.render(scene, camera);
+    if(window.__gfxFrame) window.__gfxFrame(now);
   }
 }
 
@@ -2127,11 +2129,25 @@ document.fonts && document.fonts.ready.then(() => { syncBanner(); viewOffset.y =
 state.boardReady = true;
 const boardBuilt = Promise.resolve();
 // ?stats lets me read draw calls and triangles from the console while testing
-if (new URLSearchParams(location.search).has("stats")) {
+const measuring=new URLSearchParams(location.search).has("stats");
+if (measuring) {
+  const meter=document.createElement("output");
+  meter.style.cssText="position:fixed;top:100px;left:15px;z-index:20;color:white;background:#111d;padding:8px;font:13px monospace";
+  document.body.appendChild(meter);
+  let start=performance.now(),count=0;
   renderer.info.autoReset = false; // sum over all passes of a frame, not just the last
   let snap = { calls: 0, tris: 0 };
   window.__gfx = () => ({ ...snap, tier, dpr, });
-  window.__gfxFrame = () => { snap = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.info.reset(); };
+  window.__gfxFrame = now => {
+    count++;
+    if(now-start>=1500){
+      snap.calls=renderer.info.render.calls;
+      snap.tris=renderer.info.render.triangles;
+      meter.textContent=Math.round(count*1000/(now-start))+" FPS · "+snap.calls+" draws · "+snap.tris+" triangles · DPR "+dpr.toFixed(2);
+      start=now;count=0;
+    }
+    renderer.info.reset();
+  };
 }
 let onScreen=true;
 function syncRendering(){

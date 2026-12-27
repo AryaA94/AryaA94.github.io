@@ -6,7 +6,7 @@
 .hero#top{width:100%;max-width:none;min-height:100svh;padding:108px 5vw 32px;display:grid;grid-template-columns:36% 64%;grid-template-rows:1fr auto auto;gap:18px 0;isolation:isolate;background:#09090c}
 .studio{position:absolute;inset:0 0 0 28%;z-index:0}
 .studio iframe{position:absolute;width:100%;height:100%;border:none;display:block;mask-image:linear-gradient(90deg,transparent,#000 25%)}
-.studio:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#09090c,transparent 25%,transparent 85%,#09090c88)}
+.studio:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 33%,#08061747 76%,#08070bae),linear-gradient(0deg,#09090c,transparent 25%,transparent 76%,#09090c88)}
 .hero-copy{z-index:1;position:relative;pointer-events:none;gap:22px}
 .hero-copy a{pointer-events:auto}
 .hero-copy .name{font:600 clamp(72px,7.9vw,152px)/.9 var(--display);letter-spacing:-.078em;color:#faf5ef}
