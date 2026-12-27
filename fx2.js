@@ -1,21 +1,87 @@
-// Interaction details: squash toggles, hold to confirm, magnetic headline letters, the dither burst on the portrait,
-// a one-time tip pill in the Lab. Everything here responds to a press or the pointer; nothing loops on its own.
+// Lab interaction details: visible hold-to-confirm and contextual tips.
 (() => {
   "use strict";
   const { $, $$, h, reduce } = window.AA;
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 
-  /* ---------- hold to confirm: Clear and Delete throw work away, so they need a deliberate hold ---------- */
-  for (const [sel, word] of [["#cube-clear", "clear"], ["#cube-del", "delete"]]) {
+  /* ---------- deliberate clear/delete with visible, time-based confirmation ---------- */
+  const HOLD_MS = 750;
+  for (const [sel, word, success] of [["#cube-clear", "clear", "Frame cleared"], ["#cube-del", "delete", "Frame deleted"]]) {
     const b = $(sel); if (!b) continue;
-    const label = b.textContent; b.textContent = "Hold to " + word; b.title = "Press and hold to " + word + " this frame"; b.classList.add("hold");
-    let timer = 0, armed = false;
-    const start = () => { b.classList.add("holding"); timer = setTimeout(() => { armed = true; b.classList.remove("holding"); b.click(); armed = false; }, 650); };
-    const stop = () => { clearTimeout(timer); b.classList.remove("holding"); };
-    b.addEventListener("click", (ev) => { if (!armed) { ev.stopImmediatePropagation(); window.AA.toast("Keep holding to " + word); } }, true);
-    b.addEventListener("pointerdown", start); for (const ev of ["pointerup", "pointerleave", "pointercancel", "blur"]) b.addEventListener(ev, stop);
-    b.addEventListener("keydown", (ev) => { if ((ev.key === " " || ev.key === "Enter") && !ev.repeat) { ev.preventDefault(); start(); } });
-    b.addEventListener("keyup", (ev) => { if (ev.key === " " || ev.key === "Enter") stop(); });
+    const label = "Hold to " + word;
+    const fill = h("span", { class: "hold-fill", "aria-hidden": "true" });
+    const text = h("span", { class: "hold-label" }, label);
+    b.replaceChildren(fill, text);
+    b.title = "Hold for ¾ second to " + word + " this frame";
+    b.classList.add("hold");
+
+    let active = null, raf = 0, resetTimer = 0, armed = false, completedAt = -Infinity;
+    const progress = value => fill.style.setProperty("--hold-progress", String(value));
+    const reset = () => {
+      clearTimeout(resetTimer); b.classList.remove("holding", "hold-done"); progress(0);
+    };
+    const cancel = () => {
+      if (!active) return;
+      active = null; cancelAnimationFrame(raf); raf = 0; reset();
+    };
+    const tick = now => {
+      if (!active) return;
+      if (b.disabled || document.hidden || !b.closest("[role=tabpanel]") || b.closest("[role=tabpanel]").hidden) { cancel(); return; }
+      const fraction = Math.min(1, (now - active.started) / HOLD_MS);
+      progress(reduce && fraction < 1 ? Math.floor(fraction * 4) / 4 : fraction);
+      if (fraction < 1) { raf = requestAnimationFrame(tick); return; }
+
+      // Exactly one action per hold. Keep the completed fill visible briefly.
+      active = null; raf = 0; completedAt = now;
+      b.classList.remove("holding"); b.classList.add("hold-done"); progress(1);
+      armed = true;
+      try { b.click(); } finally { armed = false; }
+      window.AA.toast(success);
+      resetTimer = setTimeout(reset, 240);
+    };
+    const start = (kind, id) => {
+      if (active || b.disabled || b.classList.contains("hold-done")) return;
+      reset(); b.classList.add("holding");
+      active = { kind, id, started: performance.now() };
+      raf = requestAnimationFrame(tick);
+    };
+    // The lab's existing click handler runs only after a complete hold.
+    b.addEventListener("click", e => {
+      if (armed) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (performance.now() - completedAt > 500) window.AA.toast("Hold until the bar fills to " + word);
+    }, true);
+    b.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      start("pointer", e.pointerId);
+    });
+    b.addEventListener("pointermove", e => {
+      if (!active || active.kind !== "pointer" || active.id !== e.pointerId) return;
+      const r = b.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) cancel();
+    });
+    for (const event of ["pointerup", "pointerleave", "pointercancel", "lostpointercapture"]) {
+      b.addEventListener(event, e => {
+        if (active?.kind === "pointer" && active.id === e.pointerId) cancel();
+      });
+    }
+    window.addEventListener("pointerup", e => {
+      if (active?.kind === "pointer" && active.id === e.pointerId) cancel();
+    });
+    b.addEventListener("contextmenu", e => { if (active || performance.now() - completedAt < 500) e.preventDefault(); });
+    b.addEventListener("keydown", e => {
+      if (e.key !== " " && e.key !== "Enter") return;
+      e.preventDefault();
+      if (!e.repeat) start("keyboard", e.key);
+    });
+    b.addEventListener("keyup", e => {
+      if (e.key !== " " && e.key !== "Enter") return;
+      e.preventDefault();
+      if (active?.kind === "keyboard" && active.id === e.key) cancel();
+    });
+    b.addEventListener("blur", cancel);
+    window.addEventListener("blur", cancel);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) cancel(); });
   }
 
   /* ---------- tap-pill tip in the Lab: says what to do next, once, and remembers you got it ---------- */

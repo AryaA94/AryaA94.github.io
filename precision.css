@@ -219,3 +219,17 @@ a { text-underline-offset:4px; }
   .hero-visual { animation-delay:.04s; }
   @keyframes precision-enter { from { opacity:.8; transform:translateY(6px); } to { opacity:1; transform:none; } }
 }
+
+/* Hold-to-confirm uses the same progress as the actual destructive action. */
+.btn.hold { position:relative; isolation:isolate; overflow:hidden; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+.btn.hold::after { content:none; }
+.btn.hold .hold-fill { position:absolute; z-index:0; inset:0; background:rgba(179,162,246,.34); border-right:2px solid var(--acc); transform:scaleX(var(--hold-progress,0)); transform-origin:left center; transition:transform .18s var(--ease); pointer-events:none; }
+.btn.hold .hold-label { position:relative; z-index:1; pointer-events:none; }
+.btn.hold.holding,.btn.hold.hold-done { border-color:var(--acc); transform:none; }
+.btn.hold.holding .hold-fill,.btn.hold.hold-done .hold-fill { transition:none; }
+.btn.hold:active { transform:none; }
+.btn.hold:disabled { opacity:.42; cursor:not-allowed; transform:none; background:transparent; border-color:var(--line-2); }
+.btn.hold.hold-done:disabled { opacity:1; border-color:var(--acc); }
+@media (prefers-reduced-motion:reduce) {
+  .btn.hold .hold-fill { transition:none; }
+}

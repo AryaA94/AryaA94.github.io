@@ -387,6 +387,11 @@ G0 X0 Y0`,
     const rows = cube.frames.map((fr) => "  {" + [0, 1, 2].map((l) => { let v = 0; for (let b = 0; b < 9; b++) if (fr[l * 9 + b]) v |= 1 << b; return "0x" + v.toString(16).toUpperCase().padStart(3, "0"); }).join(", ") + "},").join("\n");
     return "// 3x3x3 LED cube, " + cube.frames.length + " frame" + (cube.frames.length === 1 ? "" : "s") + ".\n// One value per layer (layer 0 is the bottom). Bit n = row * 3 + column.\nconst uint16_t FRAMES[" + cube.frames.length + "][3] = {\n" + rows + "\n};";
   }
+  function cubeControls() {
+    const frame = cube.frames[cube.idx];
+    $("#cube-del").disabled = cube.playing || cube.frames.length <= 1;
+    $("#cube-clear").disabled = cube.playing || !frame.some(Boolean);
+  }
   function cubeUI() {
     const layers = $("#cube-layers"), fr = cube.frames[cube.idx];
     layers.replaceChildren(...[2, 1, 0].map((l) => h("div", { class: "layer" }, h("h4", {}, "Layer " + (l + 1) + (l === 0 ? " · bottom" : l === 2 ? " · top" : "")),
@@ -396,6 +401,7 @@ G0 X0 Y0`,
       }))))));
     $("#cube-frames").replaceChildren(...cube.frames.map((_, i) => h("button", { type: "button", role: "option", "aria-selected": String(i === cube.idx), onclick: () => { cube.idx = i; cubeUI(); } }, String(i + 1))));
     $("#cube-out").textContent = cubeText();
+    cubeControls();
     cubeDraw();
   }
   function cubeDraw() {
@@ -440,6 +446,7 @@ G0 X0 Y0`,
   document.addEventListener("visibilitychange", () => cubeRun(current() === "cube"));
   function cubePlay(on) {
     cube.playing = on; clearInterval(cube.timer); $("#cube-play").textContent = on ? "Stop" : "Play";
+    cubeControls();
     if (on) { const period = () => 1100 - $("#cube-speed").value * 100; const tick = () => { cube.idx = (cube.idx + 1) % cube.frames.length; cubeUI(); cube.timer = setTimeout(tick, period()); }; cube.timer = setTimeout(tick, period()); }
   }
   init.cube = () => {
