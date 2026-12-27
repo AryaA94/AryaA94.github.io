@@ -4,9 +4,14 @@
 
 import * as THREE from "./three.module.min.js";
 import { OrbitControls } from "./OrbitControls.js";
+import { EffectComposer } from "./post/EffectComposer.js";
+import { RenderPass } from "./post/RenderPass.js";
+import { UnrealBloomPass } from "./post/UnrealBloomPass.js";
+import { OutputPass } from "./post/OutputPass.js";
+import { ShaderPass } from "./post/ShaderPass.js";
 import { RoomEnvironment } from "./RoomEnvironment.js";
-import { setLite, toonMat } from "./toon.js?v=20261226.6";
-import { buildBench } from "./bench.js?v=studio1";
+import { setLite, toonMat, outlineGroup, outlineChildren, outlineBox, setOutlinesVisible, setOutlineColor, INK } from "./toon.js";
+import { buildBench } from "./bench.js";
 import { initMascot } from "./mascot.js";
 import { GCODE as CHECKED_GCODE, CHECK } from "./intro-gcode.js";
 import { TOOLS, POCKET_DEPTH, MAIN_POCKET, EXP_BOARD, plan, layout, program } from "./fixture.js";
@@ -26,9 +31,6 @@ const STOCK_D = STOCK.y[1] - STOCK.y[0];
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => (/^\s*(javascript|data|vbscript):/i.test(String(u || "")) ? "#" : String(u || "#"));
-const embedded = window.parent !== window && new URLSearchParams(location.search).has("hero");
-document.body.classList.toggle("embedded", embedded);
-const notifyHome = data => { if(embedded) parent.postMessage(data,location.origin); };
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const small = matchMedia("(max-width: 760px)").matches;
 const lite = small || matchMedia("(pointer: coarse)").matches;
@@ -52,17 +54,15 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 } catch (e) {
-  if(embedded) notifyHome({fallback:true});
-  else location.replace("index.html#projects");
+  location.replace("index.html" + location.hash);
   throw e;
 }
 // resolution adapts to the device: start a bit low on phones, then step up or
 // down from measured frame times (see adaptQuality in the main loop)
 // a pixel budget keeps very large windows from rendering millions of pixels per frame
-const PIXEL_BUDGET = lite ? 0.9e6 : 1.5e6;
-const viewportDpr = () => Math.max(0.6, Math.min(devicePixelRatio || 1, lite ? 1.5 : 2, Math.sqrt(PIXEL_BUDGET / (innerWidth * innerHeight))));
-let MAX_DPR = viewportDpr();
-let MIN_DPR = Math.min(lite ? 0.7 : 0.85, MAX_DPR);
+const PIXEL_BUDGET = lite ? 1.1e6 : 1.5e6;
+const MAX_DPR = Math.max(0.6, Math.min(devicePixelRatio || 1, lite ? 1.5 : 2, Math.sqrt(PIXEL_BUDGET / (innerWidth * innerHeight))));
+const MIN_DPR = Math.min(lite ? 0.7 : 0.85, MAX_DPR);
 // quality tier: 0 = everything, 1 = no shadows, 2 = also no outlines.
 // What worked last visit is remembered so the next one starts smooth.
 const saved = FIXED ? null : (() => { try { return JSON.parse(store.get("aa-gfx") || "null"); } catch { return null; } })();
@@ -73,46 +73,44 @@ renderer.setPixelRatio(dpr);
 // flat colours: no tone mapping, no environment map, no post-processing passes
 renderer.shadowMap.enabled = tier < 1;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = .79;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap; // shadows only redraw on demand
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.type = lite ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // shadows only redraw on demand
 // shadows only move when something casting them moves, so they are redrawn on
 // demand (markShadows) instead of every frame
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 const markShadows = () => { renderer.shadowMap.needsUpdate = true; };
 
-const BG = 0x0c0b11;
+const BG = 0x131115;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(BG);
-scene.fog = new THREE.Fog(BG, 650, 1650);
+scene.fog = new THREE.Fog(BG, 750, 1900);
 const pmrem = new THREE.PMREMGenerator(renderer);
-const room = new RoomEnvironment();
-const environmentTarget = pmrem.fromScene(room, 0.04);
-scene.environment = environmentTarget.texture;
-room.dispose();
-pmrem.dispose();
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.5;
 const BENCH_Y = -62; // bench top, under the vise
 
 const camera = new THREE.PerspectiveCamera(30, 1, 5, 5000);
 const controls = new OrbitControls(camera, canvas);
-if(embedded) controls.enableZoom=false;
 Object.assign(controls, {
   enableDamping: true, dampingFactor: 0.08, enablePan: false, rotateSpeed: 0.6, zoomSpeed: 0.8,
   minDistance: 110, maxDistance: 900, minPolarAngle: 0.12, maxPolarAngle: 1.22,
 });
 
-scene.add(new THREE.HemisphereLight(0xdadfff, 0x191523, 0.23));
-const rim = new THREE.DirectionalLight(0x9cbfff, 1.17);
+scene.add(new THREE.HemisphereLight(0xfff3e4, 0x1b1622, 0.45));
+const rim = new THREE.DirectionalLight(0xa58bff, 0.35);
 rim.position.set(220, 140, -240);
 scene.add(rim);
-const key = new THREE.DirectionalLight(0xffddba, 2.65);
+// a warm desk-lamp pool over the board, the way a real bench is lit
+const lampPool = new THREE.SpotLight(0xffc98a, lite ? 0 : 420000, 1400, 0.55, 0.65, 2);
+lampPool.position.set(220, 520, STOCK_ZC - 120); lampPool.target.position.set(0, 0, STOCK_ZC); scene.add(lampPool, lampPool.target);
+const key = new THREE.DirectionalLight(0xfff0dc, 2.3);
 key.position.set(-150, 320, 190);
 key.castShadow = true;
 {
   // desktop: shadows across the near bench too; phones: just the plate
-  const half = lite ? Math.max(STOCK.x[1] - STOCK.x[0], STOCK_D) / 2 + 60 : 340;
-  key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4;
+  const half = lite ? Math.max(STOCK.x[1] - STOCK.x[0], STOCK_D) / 2 + 60 : 470;
+  key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); key.shadow.radius = 4;
   Object.assign(key.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 50, far: 1200 });
   key.position.z += STOCK_ZC;
   key.target.position.set(0, 0, STOCK_ZC);
@@ -122,11 +120,42 @@ key.shadow.bias = -0.0008;
 key.shadow.normalBias = 1.2;
 scene.add(key);
 
+// bloom on the LEDs and screens, tilt-shift depth of field on the bench; desktop only, dropped if frames get slow
+// bloom makes the LEDs, traces and screens glow; skipped on phones
+let composer = null;
+const tiltPasses = [];
+if (!lite && tier === 0) {
+  // the composer's own target needs MSAA, or edges come out jagged
+  const target = new THREE.WebGLRenderTarget(innerWidth * dpr, innerHeight * dpr, { type: THREE.HalfFloatType, samples: 4 });
+  composer = new EffectComposer(renderer, target);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.28, 0.4, 0.96));
+  // tilt-shift: a soft blur toward the top and bottom of the frame, so the
+  // bench reads like a miniature and the eye goes to the board
+  for (const dir of [[1, 0], [0, 1]]) {
+    const pass = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, delta: { value: new THREE.Vector2() }, dir: { value: new THREE.Vector2(...dir) }, focus: { value: 0.53 }, band: { value: 0.27 } },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 delta; uniform vec2 dir; uniform float focus; uniform float band; varying vec2 vUv;
+        void main(){
+          float k = smoothstep(band, band + 0.32, abs(vUv.y - focus));
+          vec2 st = dir * delta * 2.4 * k;
+          vec4 c = texture2D(tDiffuse, vUv) * 0.2270270;
+          c += (texture2D(tDiffuse, vUv + st * 1.3846) + texture2D(tDiffuse, vUv - st * 1.3846)) * 0.3162162;
+          c += (texture2D(tDiffuse, vUv + st * 3.2308) + texture2D(tDiffuse, vUv - st * 3.2308)) * 0.0702703;
+          gl_FragColor = c;
+        }`,
+    });
+    tiltPasses.push(pass);
+    composer.addPass(pass);
+  }
+  composer.addPass(new OutputPass());
+}
 
 
 
 /* camera framing: the view direction stays fixed, the distance fits the width */
-const OVERVIEW_DIR = new THREE.Vector3(0.29, 0.72, 0.72).normalize();
+const OVERVIEW_DIR = new THREE.Vector3(0, 0.74, 0.67).normalize();
 const INTRO_DIR = new THREE.Vector3(-0.18, 0.6, 0.78).normalize();
 function fitDistance(width, height) {
   const vfov = THREE.MathUtils.degToRad(camera.fov);
@@ -169,10 +198,8 @@ function syncBanner() {
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
-  MAX_DPR = viewportDpr(); MIN_DPR = Math.min(lite ? .7 : .85, MAX_DPR);
-  dpr = clamp(dpr, MIN_DPR, MAX_DPR);
-  if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
   renderer.setSize(w, h, false);
+  if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); for (const ps of tiltPasses) ps.uniforms.delta.value.set(1 / w, 1 / h); }
   camera.aspect = w / h;
   syncBanner();
   applyViewOffset();
@@ -225,30 +252,15 @@ hmGeo.setAttribute("normal", nrmAttr);
 hmGeo.setAttribute("color", colAttr);
 hmGeo.setIndex(new THREE.BufferAttribute(hmIdx, 1));
 hmGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 200);
-// Stock vertices move in height only. The brushed finish stays registered to XY.
-const stockUV = new Float32Array(NX*NZ*2);
-for(let i=0;i<NX*NZ;i++){
-  stockUV[i*2]=(i%NX)/(NX-1);
-  stockUV[i*2+1]=Math.floor(i/NX)/(NZ-1);
-}
-hmGeo.setAttribute("uv",new THREE.BufferAttribute(stockUV,2));
-const grain=document.createElement("canvas");
-grain.width=512; grain.height=512;
-const brush=grain.getContext("2d");
-brush.fillStyle="#dedede"; brush.fillRect(0,0,512,512);
-for(let i=0;i<4800;i++){
-  brush.fillStyle=i%2?"#ffffff27":"#55555512";
-  brush.fillRect(Math.random()*640-128,Math.floor(Math.random()*512),12+Math.random()*120,1);
-}
-const brushed=new THREE.CanvasTexture(grain);
-brushed.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-const aluMat = toonMat({ vertexColors:true, metalness:.85, roughness:.35, roughnessMap:brushed, bumpMap:lite?null:brushed, bumpScale:.025 });
+const aluMat = toonMat({ vertexColors: true, metalness: 1, roughness: 0.42 });
+const plateMeshes = []; // everything that makes up the machined plate (hidden in X-ray)
 const stockTop = new THREE.Mesh(hmGeo, aluMat);
+plateMeshes.push(stockTop);
 stockTop.receiveShadow = true;
 scene.add(stockTop);
 
 // the four sides follow the top surface's edge, so facing the top shows on them
-const sideMat = toonMat({ color: 0xb8bdca, roughness:.32,metalness:.85, side: THREE.DoubleSide });
+const sideMat = toonMat({ color: 0x9aa3b8, side: THREE.DoubleSide });
 const strips = [];
 function makeStrip(cells, normal) {
   const n = cells.length, p = new Float32Array(n * 6), nr = new Float32Array(n * 6), idx = [];
@@ -268,6 +280,7 @@ function makeStrip(cells, normal) {
   const m = new THREE.Mesh(g, sideMat);
   m.castShadow = m.receiveShadow = true;
   scene.add(m);
+  plateMeshes.push(m);
   strips.push({ cells, attr: g.attributes.position });
 }
 makeStrip([...Array(NX)].map((_, i) => i), [0, 0, -1]);
@@ -281,6 +294,7 @@ makeStrip([...Array(NZ)].map((_, j) => j * NX + NX - 1), [1, 0, 0]);
   b.position.y = STOCK.z[0];
   b.castShadow = true;
   scene.add(b);
+  plateMeshes.push(b);
 }
 
 let dI0, dI1, dJ0, dJ1;
@@ -576,10 +590,11 @@ boardRoot.visible = false;
 scene.add(boardRoot);
 const P = (bx, by, y = BT) => new THREE.Vector3(bx, y, -by);
 
+// materials shared by the parts (X-ray fades them all)
 const M = {
   plastic: toonMat({ color: 0x17171a, roughness: 0.55, metalness: 0 }),
-  tin: toonMat({ color: 0xd2d4d8, roughness: 0.2, metalness: 0.9 }),
-  gold: toonMat({ color: 0xe0b45c, roughness: 0.2, metalness: 0.9 }),
+  tin: toonMat({ color: 0xd2d4d8, roughness: 0.3, metalness: 1 }),
+  gold: toonMat({ color: 0xe0b45c, roughness: 0.3, metalness: 1 }),
   can: toonMat({ color: 0xc9ccd2, roughness: 0.22, metalness: 1 }),
   substrate: toonMat({ color: 0x23272d, roughness: 0.6 }),
   bga: toonMat({ color: 0x2e3b2f, roughness: 0.6 }),
@@ -591,6 +606,7 @@ const M = {
   oledPcb: toonMat({ color: 0x1b2433, roughness: 0.6 }),
   glass: toonMat({ color: 0x050507, roughness: 0.1, metalness: 0.2 }),
 };
+const xrayMats = Object.values(M);
 
 function textTexture(lines, w, h, { color = "#9d9aa4", px = 26, bold = false, align = "center", bg = null } = {}) {
   const S = 512 / Math.max(w, h);
@@ -615,6 +631,7 @@ function decal(tex, w, h, y) {
   m.rotation.x = -Math.PI / 2;
   m.position.y = y;
   m.material.userData.alpha = true; // text decals always need blending
+  xrayMats.push(m.material);
   return m;
 }
 const box = (w, h, d, mat, x = 0, y = 0, z = 0) => {
@@ -889,6 +906,7 @@ function addPart(spec, parent = boardRoot) {
   const [bx, by] = spec.at;
   group.position.copy(P(bx, by));
   parent.add(group);
+  outlineGroup(group);
   const cx = built.cx || 0;
   const hit = new THREE.Mesh(new THREE.BoxGeometry(built.w + 2, built.top + 4, built.h + 2), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   hit.position.set(cx, (built.top + 4) / 2, 0);
@@ -1130,6 +1148,7 @@ for (const part of projectParts) {
 }
 
 /* the board itself, with its artwork painted on a canvas */
+let innerLayer, mainBoardMesh, xrayHide = null;
 const boardMats = [];
 const boardEdgeMat = toonMat({ color: 0xb7a77a, roughness: 0.8 });
 function boardMesh(tex, w, h) {
@@ -1141,7 +1160,7 @@ function boardMesh(tex, w, h) {
   const geo = new THREE.ExtrudeGeometry(shape, { depth: BT, bevelEnabled: false, curveSegments: 6 });
   geo.rotateX(-Math.PI / 2);
   const mat = lite
-    ? toonMat({ map: tex, roughness: 0.35, metalness: 0.05 })
+    ? toonMat({ map: tex, roughness: 0.38, metalness: 0.05 })
     : toonMat({ map: tex, roughness: 0.42, metalness: 0.05, clearcoat: 0.7, clearcoatRoughness: 0.25 });
   boardMats.push(mat);
   const m = new THREE.Mesh(geo, [mat, boardEdgeMat]);
@@ -1158,7 +1177,7 @@ function buildExpBoard(eb) {
   const toC = (bx, by) => [(bx + W / 2) * PX, (H / 2 - by) * PX];
   let seed = 31 + eb.k * 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  x.fillStyle = "#301555"; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = "#3a1d63"; x.fillRect(0, 0, c.width, c.height);
   for (let k = 0; k < 900; k++) { x.fillStyle = `rgba(255,255,255,${rnd() * 0.025})`; x.fillRect(rnd() * c.width, rnd() * c.height, 2, 2); }
   const ink = "rgba(244,238,250,.92)", dim = "rgba(244,238,250,.6)";
   const line = (pts, w, col) => { x.strokeStyle = col; x.lineWidth = w * PX; x.lineCap = x.lineJoin = "round"; x.beginPath(); pts.forEach((p, i) => { const [X, Y] = toC(...p); i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.stroke(); };
@@ -1220,7 +1239,7 @@ function buildBoard() {
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
   // purple solder mask, like the boards OSH Park makes
-  x.fillStyle = "#301555"; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = "#3a1d63"; x.fillRect(0, 0, c.width, c.height);
   for (let k = 0; k < 2500; k++) { x.fillStyle = `rgba(255,255,255,${rnd() * 0.025})`; x.fillRect(rnd() * c.width, rnd() * c.height, 2, 2); }
 
   // copper under the mask: decorative fan-out traces and the real nets
@@ -1257,7 +1276,7 @@ function buildBoard() {
     if (part.kind === "qfp" || part.kind === "bga" || part.kind === "soic") {
       const [X, Y] = toC(cx - part.w / 2 + 0.6, by + part.h / 2 - 0.6);
       x.globalAlpha = 0.9; x.fillRect(X, Y, (part.w - 1.2) * PX, (part.h - 1.2) * PX); x.globalAlpha = 1;
-      x.fillStyle = "#301555"; const [X2, Y2] = toC(cx - part.w / 2 + 2, by + part.h / 2 - 2); x.fillRect(X2, Y2, (part.w - 4) * PX, (part.h - 4) * PX); x.fillStyle = "#dcb060";
+      x.fillStyle = "#3a1d63"; const [X2, Y2] = toC(cx - part.w / 2 + 2, by + part.h / 2 - 2); x.fillRect(X2, Y2, (part.w - 4) * PX, (part.h - 4) * PX); x.fillStyle = "#dcb060";
     }
   }
   // silkscreen
@@ -1314,9 +1333,26 @@ function buildBoard() {
   tex.repeat.set(1 / BW, 1 / BH);
   tex.offset.set(0.5, 0.5);
 
-  const mainBoardMesh = boardMesh(tex, BW, BH);
+  mainBoardMesh = boardMesh(tex, BW, BH);
   boardRoot.add(mainBoardMesh);
 
+  // inner ground plane, only shown in X-ray
+  const ic = document.createElement("canvas");
+  ic.width = 1024; ic.height = 652;
+  const ix = ic.getContext("2d");
+  ix.fillStyle = "#0d0919"; ix.fillRect(0, 0, 1024, 652);
+  ix.strokeStyle = "rgba(139,92,246,.16)"; ix.lineWidth = 2;
+  for (let k = -700; k < 1100; k += 18) { ix.beginPath(); ix.moveTo(k, 0); ix.lineTo(k + 652, 652); ix.stroke(); }
+  ix.fillStyle = "#05030c";
+  for (let k = 0; k < 160; k++) { ix.beginPath(); ix.arc(rnd() * 1024, rnd() * 652, 3 + rnd() * 3, 0, 7); ix.fill(); }
+  ix.font = '700 34px "JetBrains Mono", monospace'; ix.fillStyle = "rgba(196,176,255,.55)"; ix.fillText("L2 · GND", 30, 620);
+  const itex = new THREE.CanvasTexture(ic);
+  itex.colorSpace = THREE.SRGBColorSpace;
+  innerLayer = new THREE.Mesh(new THREE.PlaneGeometry(BW - 4, BH - 4), new THREE.MeshBasicMaterial({ map: itex, transparent: true, opacity: 0 }));
+  innerLayer.rotation.x = -Math.PI / 2;
+  innerLayer.position.y = BT / 2;
+  innerLayer.visible = false;
+  boardRoot.add(innerLayer);
 }
 
 /* hover outline */
@@ -1335,18 +1371,13 @@ boardRoot.add(outline);
 
 /* ================= state, power, interaction ================= */
 
-let shiftMask = null;
 const state = { phase: "intro", powered: false, front: 0, view: "board", selected: null, hovered: null, autoPower: null, boardReady: false };
 const body = document.body;
 
 function setPhase(p) {
   state.phase = p;
-  notifyHome({phase:p});
-  body.classList.remove("phase-loading");
   body.classList.toggle("phase-intro", p === "intro");
   body.classList.toggle("phase-board", p !== "intro");
-  $("#intro-hud").inert = p !== "intro";
-  $("#dock").inert = p === "intro";
 }
 
 const allBoards = [boardRoot, ...expBoards.map((e) => e.group)];
@@ -1480,27 +1511,24 @@ function stepAssembly(dt) {
   if (u >= 1) { asm.i++; asm.t = 0; reflowLight.intensity = 0; }
   progEl.style.width = `${((asm.i + u) / asm.steps.length) * 100}%`;
 }
-function completeAssembly(immediate = false) {
+function completeAssembly() {
   asm.active = false;
   reflowLight.intensity = 0;
   placeEverything();
   toolRig.visible = false;
   store.set("aa-machined", "1");
   setPhase("board");
-  if (immediate) {
-    const pose = overviewPose(); camTween = null;
-    camera.position.copy(pose.pos); controls.target.copy(pose.target); controls.update();
-  } else flyTo(overviewPose(), 1.4);
+  flyTo(overviewPose(), 1.4);
   mascot.react();
-  mascot.say("Tap a dot to open a project!", 6000);
-  state.autoPower = setTimeout(() => { if (!state.powered) powerOn(); }, embedded ? 150 : reduced ? 400 : 6000);
+  mascot.say("Tap a tag to open a project!", 6000);
+  state.autoPower = setTimeout(() => { if (!state.powered) powerOn(); }, reduced ? 400 : 6000);
   setTimeout(() => { if (!state.powered) $("#power-hint").classList.add("on"); }, reduced ? 200 : 1400);
   setTimeout(showHint, reduced ? 300 : 1600);
   if (pendingRoute) { const r = pendingRoute; pendingRoute = null; setTimeout(() => { powerOn(); route(r); }, 400); }
 }
-function finishMachining(fast, immediate = false) {
+function finishMachining(fast) {
   sim.spin = false;
-  if (fast) { completeAssembly(immediate); return; }
+  if (fast) { completeAssembly(); return; }
   startAssembly();
 }
 
@@ -1532,10 +1560,8 @@ canvas.addEventListener("pointermove", (e) => {
 });
 canvas.addEventListener("pointerleave", () => { pointerIn = false; setHover(null); });
 canvas.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; });
-canvas.addEventListener("pointercancel", () => { downAt = null; pointerIn = false; setHover(null); });
 canvas.addEventListener("pointerup", (e) => {
-  const start = downAt; downAt = null;
-  if (!start || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6) return;
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   const part = pick();
   if (part) activate(part);
@@ -1580,7 +1606,6 @@ function setHover(part, fromLegend = false) {
   }
 }
 function activate(part) {
-  if(embedded && part.type!=="power"){notifyHome({open:part.key});return;}
   poke(part, part.type === "power" ? 2.5 : -5);
   mascot.react();
   if (part.type === "power") { state.powered ? powerOff() : powerOn(); setHover(null); return; }
@@ -1773,7 +1798,7 @@ addEventListener("hashchange", () => route());
   $("#tagline").textContent = PROFILE.role || "";
   const links = (PROFILE.links || []).map((l) => `<a href="${esc(safeUrl(l.href))}" ${/^mailto:/.test(l.href) ? "" : 'target="_blank" rel="noopener noreferrer"'}>${esc(l.label)}</a>`);
   if (PROFILE.email) links.unshift(`<a href="#/contact">Email</a>`);
-  links.unshift(`<a class="primary home" href="index.html">← Exit to portfolio</a>`);
+  links.unshift(`<a class="primary home" href="index.html">← Home</a>`);
   $("#links").innerHTML = links.join("");
   $("#name").textContent = PROFILE.name || "Arya Ananda";
 
@@ -1791,8 +1816,8 @@ const tagItems = [...projectParts, aboutPart, contactPart].map((part) => {
   const name = part.type === "about" ? "About me" : part.type === "contact" ? "Contact" : part.project.title;
   const short = small && name.length > 14 ? name.slice(0, 13) + "…" : name;
   b.className = "tag mono" + (part.project ? "" : " me");
-  b.innerHTML = `<i></i><span>${esc(name)}</span>`;
-  b.setAttribute("aria-label",name);
+  b.innerHTML = `<i></i>${esc(short)}`;
+  b.title = name;
   b.addEventListener("click", () => activate(part));
   b.addEventListener("mouseenter", () => setHover(part, true));
   b.addEventListener("mouseleave", () => setHover(null));
@@ -1803,7 +1828,6 @@ const tagItems = [...projectParts, aboutPart, contactPart].map((part) => {
   tagsEl.appendChild(anchor);
   return { part, el: anchor, btn: b };
 });
-let focused=null;
 const tagPos = new THREE.Vector3();
 function updateTags() {
   const show = state.phase === "board" && panel.hidden && !aboutOpen && state.view !== "schematic";
@@ -1817,9 +1841,23 @@ function updateTags() {
     tagPos.project(camera);
     t.sx = (tagPos.x * 0.5 + 0.5) * innerWidth;
     t.sy = (-tagPos.y * 0.5 + 0.5) * innerHeight;
-    t.btn.classList.toggle("lit",state.hovered===t.part || focused===t.part);
-    const transform = `translate(${t.sx.toFixed(1)}px, ${t.sy.toFixed(1)}px)`;
-    if (t.lastTransform !== transform) { t.el.style.transform = transform; t.lastTransform = transform; }
+    if (!t.w) { t.w = t.btn.offsetWidth; t.h = t.btn.offsetHeight; }
+  }
+  // keep tags from overlapping: lower ones stay put, ones that collide move up,
+  // with a thin line back down to their part
+  const placed = [];
+  for (const t of [...tagItems].sort((a, b) => b.sy - a.sy)) {
+    let y = t.sy;
+    for (let k = 0; k < 8; k++) {
+      const hit = placed.find((r) => t.sx - t.w / 2 - 3 < r.x1 && t.sx + t.w / 2 + 3 > r.x0 && y - t.h - 8 < r.y1 && y - 2 > r.y0);
+      if (!hit) break;
+      y = hit.y0 - 2;
+    }
+    placed.push({ x0: t.sx - t.w / 2, x1: t.sx + t.w / 2, y0: y - t.h - 8, y1: y });
+    const lift = t.sy - y;
+    t.btn.classList.toggle("lifted", lift > 1);
+    if (lift > 1) t.btn.style.setProperty("--lead", `${lift.toFixed(0)}px`);
+    t.el.style.transform = `translate(${t.sx.toFixed(1)}px, ${y.toFixed(1)}px)`;
   }
 }
 // a one-time hint when the board first appears
@@ -1837,6 +1875,29 @@ function setView(v) {
   state.view = v;
   markShadows();
   document.querySelectorAll(".views button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+  const xray = v === "xray";
+  // X-ray is a blueprint: dark blue background, the bench hidden, parts as ghosts with
+  // cyan outlines, and the board's inner copper layer showing through
+  setOutlinesVisible(xray);
+  setOutlineColor(xray ? 0x6d44c9 : INK);
+  scene.background.set(xray ? 0x0a0716 : BG); scene.fog.color.set(xray ? 0x0a0716 : BG);
+  if (bench) bench.group.visible = !xray;
+  for (const m of plateMeshes) m.visible = !xray;
+  // X-ray stays fully opaque (see-through parts are what made it slow): part bodies hide,
+  // leaving their cyan outline shells as silhouettes, and the main board's top is peeled
+  // off to show the copper layer under it
+  if (!xrayHide) {
+    xrayHide = [];
+    for (const root of [boardRoot, ...expBoards.map((e) => e.group)]) root.traverse((o) => {
+      if (o.isMesh && !o.userData.isOutline && o !== innerLayer && !Array.isArray(o.material) && (o.material.isMeshLambertMaterial || o.material.isMeshStandardMaterial) && o.material.colorWrite) xrayHide.push(o);
+    });
+  }
+  for (const m of xrayHide) m.visible = !xray;
+  if (mainBoardMesh) mainBoardMesh.visible = !xray;
+  if (innerLayer) {
+    innerLayer.visible = xray;
+    innerLayer.material.opacity = xray ? 1 : 0;
+  }
   const sch = $("#schematic");
   if (v === "schematic") {
     buildSchematic();
@@ -1912,10 +1973,10 @@ function buildSchematic() {
 
 /* ================= intro controls ================= */
 
-function skip(immediate = false) {
+function skip() {
   if (state.phase !== "intro") return;
   if (!sim.done) { sim.done = true; machineInstantly(); }
-  finishMachining(true, immediate === true);
+  finishMachining(true);
 }
 $("#skip").addEventListener("click", skip);
 $("#replay").addEventListener("click", () => {
@@ -1945,11 +2006,10 @@ $("#replay").addEventListener("click", () => {
 const anims = [];
 let last = performance.now();
 const tmp = new THREE.Vector3();
-let lastActive = 0, lastRender = 0, frameN = 0, prevGap = 0, lastPick = 0;
+let lastActive = 0, lastRender = 0, frameN = 0, prevGap = 0;
 const touch = () => { lastActive = performance.now(); };
 controls.addEventListener("change", touch);
 canvas.addEventListener("pointerdown", touch);
-canvas.addEventListener("pointermove", touch, { passive: true });
 addEventListener("wheel", touch, { passive: true });
 // measure real frame times and trade resolution for smoothness
 // ignore the first seconds: shader compiles and texture uploads make a few long frames
@@ -1957,11 +2017,14 @@ const perf = { t0: performance.now(), frames: 0, sum: 0, cool: performance.now()
 function saveGfx() { store.set("aa-gfx", JSON.stringify({ v: 3, dpr, tier })); }
 // tier 0: everything. 1: no shadows. 2: no shadows and no outlines.
 function applyTier() {
+  if (tier > 0 && composer) { composer = null; tiltPasses.length = 0; }
   const shadows = tier < 1;
   if (renderer.shadowMap.enabled !== shadows) {
     renderer.shadowMap.enabled = shadows;
     scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
   }
+  setOutlinesVisible(state.view === "xray");
+  for (const m of plateMeshes) m.visible = state.view !== "xray";
   markShadows();
 }
 function adaptQuality(now, ms) {
@@ -1971,13 +2034,13 @@ function adaptQuality(now, ms) {
   const avg = perf.sum / perf.frames;
   perf.t0 = now; perf.frames = 0; perf.sum = 0;
   if (now < perf.cool) return;
-  perf.slow = avg > 18.5 ? perf.slow + 1 : 0;
-  if (avg > 18.5) {
+  perf.slow = avg > 22 ? perf.slow + 1 : 0;
+  if (avg > 22) {
     // too slow: first lower the resolution, then drop the shadows, then the outlines
     // (the other steps only after two slow readings in a row)
     if (dpr > MIN_DPR) { dpr = Math.max(MIN_DPR, dpr - 0.2); renderer.setPixelRatio(dpr); resize(); }
-    else if (perf.slow < 2 || tier >= 1) return;
-    else { tier++; renderer.setPixelRatio(dpr); resize(); applyTier(); }
+    else if (perf.slow < 2 || tier >= 2) return;
+    else { tier++; dpr = Math.min(MAX_DPR, dpr + 0.25); renderer.setPixelRatio(dpr); resize(); applyTier(); }
     perf.cool = now + 900;
     markShadows();
     saveGfx();
@@ -1991,12 +2054,11 @@ function adaptQuality(now, ms) {
 const animatedParts = () => [...parts, sw.part];
 let allParts = null;
 function tick(now) {
-  if (document.hidden) { last = now; lastRender = now; return; }
   // About covers the whole screen: nothing to draw behind it
   if (aboutOpen && oledEl.classList.contains("on") && !camTween) { last = now; return; }
-  const busy = state.phase !== "board" || camTween || asm.active || anims.length > 0 || now - lastActive < 700;
+  const busy = state.phase !== "board" || camTween || asm.active || anims.length > 0 || now - lastActive < 700 || !!state.hovered;
   // when nothing is moving, idle frames run at 30 fps (the trace pulses still move), the schematic at 10
-  const minGap = measuring ? 0 : state.view === "schematic" ? 95 : !busy ? 31 : 0;
+  const minGap = state.view === "schematic" ? 95 : !busy ? 31 : 0;
   if (now - lastRender < minGap) return;
   const frameMs = now - lastRender;
   lastRender = now;
@@ -2038,7 +2100,7 @@ function tick(now) {
   applyViewOffset();
 
   // power flowing through the nets
-  traceUniforms.uTime.value = reduced ? 0 : now / 1000;
+  traceUniforms.uTime.value = now / 1000;
   if (state.powered) state.front = Math.min(maxNetD, state.front + dt * (reduced ? 4000 : 260));
   else state.front += (0 - state.front) * Math.min(1, dt * 6);
   traceUniforms.uFront.value = state.front;
@@ -2057,17 +2119,16 @@ function tick(now) {
         if (mode === 0) lit = L.l === Math.floor(t * 3) % 3;
         else if (mode === 1) lit = (L.c + L.r + L.l) % 3 === Math.floor(t * 4) % 3;
         else lit = L.l * 9 + L.r * 3 + L.c === Math.floor(t * 9) % 27;
-        if (shiftMask !== null) lit = shiftMask & (1 << (3*L.r+L.c));
         L.mat.emissiveIntensity = on && lit ? 3.2 : 0;
       }
     }
   }
   oled.tick(now);
-  bench.update(reduced ? 0 : now, state.powered);
+  bench.update(now, state.powered);
   for (const g of glows) g.sp.material.opacity = Math.min(1, g.mat.emissiveIntensity / 3) * 0.85;
 
   // hover / lift
-  if (state.phase === "board" && pointerIn && !camTween && now - lastPick >= 32) { lastPick = now; setHover(pick()); }
+  if (state.phase === "board" && pointerIn && !camTween) setHover(pick());
   let moving = false;
   for (const part of allParts) {
     if (part.carried) continue;
@@ -2100,11 +2161,8 @@ function tick(now) {
   // otherwise only while a part or the switch is moving
   if (state.phase === "intro" ? !lite || frameN % 2 === 0 : moving || anims.length > 0) markShadows();
   updateTags();
-  
-  if (state.view !== "schematic") {
-    renderer.render(scene, camera);
-    if(window.__gfxFrame) window.__gfxFrame(now);
-  }
+  if (window.__gfxFrame) window.__gfxFrame();
+  if (composer && state.view !== "xray") composer.render(); else renderer.render(scene, camera);
 }
 
 /* ================= start ================= */
@@ -2112,6 +2170,15 @@ function tick(now) {
 resetStock();
 placeTool(0, 0, 60);
 showLine(0);
+outlineGroup(holder);
+{
+  const hull = outlineBox(SX[1] - SX[0], 20, STOCK_D, 0.95);
+  hull.position.set(0, STOCK.z[0] / 2, STOCK_ZC);
+  scene.add(hull);
+  plateMeshes.push(hull);
+}
+outlineChildren(boardRoot);
+for (const eb of expBoards) outlineChildren(eb.group);
 buildBoard();
 bench = buildBench({ stock: STOCK, benchY: BENCH_Y, epaperTex: epaperTexture(), lite, glow: addGlow });
 scene.add(bench.group);
@@ -2131,165 +2198,21 @@ document.fonts && document.fonts.ready.then(() => { syncBanner(); viewOffset.y =
 state.boardReady = true;
 const boardBuilt = Promise.resolve();
 // ?stats lets me read draw calls and triangles from the console while testing
-const measuring=new URLSearchParams(location.search).has("stats");
-if (measuring) {
-  const meter=document.createElement("output");
-  meter.style.cssText="position:fixed;top:100px;left:15px;z-index:20;color:white;background:#111d;padding:8px;font:13px monospace";
-  document.body.appendChild(meter);
-  let start=performance.now(),count=0;
+if (new URLSearchParams(location.search).has("stats")) {
   renderer.info.autoReset = false; // sum over all passes of a frame, not just the last
   let snap = { calls: 0, tris: 0 };
   window.__gfx = () => ({ ...snap, tier, dpr, });
-  window.__gfxFrame = now => {
-    count++;
-    if(now-start>=1500){
-      snap.calls=renderer.info.render.calls;
-      snap.tris=renderer.info.render.triangles;
-      meter.textContent=Math.round(count*1000/(now-start))+" FPS · "+snap.calls+" draws · "+snap.tris+" triangles · DPR "+dpr.toFixed(2);
-      start=now;count=0;
-    }
-    renderer.info.reset();
-  };
+  window.__gfxFrame = () => { snap = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.info.reset(); };
 }
-let onScreen=true;
-function syncRendering(){
-  if (document.hidden || !onScreen) renderer.setAnimationLoop(null);
-  else { last = lastRender = performance.now(); perf.t0 = last; perf.frames = 0; perf.sum = 0; perf.cool = last + 1500; renderer.setAnimationLoop(tick); }
-}
-document.addEventListener("visibilitychange",syncRendering);
-syncRendering();
-if(embedded) addEventListener("message",event=>{
-  if(event.origin!==location.origin || event.source!==parent) return;
-  const msg=event.data||{};
-  if(typeof msg.visible==="boolean"){onScreen=msg.visible;syncRendering();}
-  if(msg.action==="replay"){focused=null;$("#replay").click();}
-  if(msg.action==="skip") skip(true);
-  if(msg.action==="focus"){
-    if(state.phase==="intro") skip(true);
-    focused=projectParts.find(p=>p.key===msg.slug)||null;
-    if(!focused){flyTo(overviewPose(),.75);return;}
-    powerOn();
-    const target=focused.group.getWorldPosition(new THREE.Vector3());
-    target.x+=focused.cx||0;
-    flyTo({target,pos:target.clone().addScaledVector(OVERVIEW_DIR,fitDistance(150,110))},.8);
-  }
-});
+renderer.setAnimationLoop(tick);
 
 // the machining plays automatically the first time this browser ever opens the workbench;
 // after that it goes straight to the finished board ("Machine it again" still replays it)
 {
   let seen = false;
   try { seen = localStorage.getItem("aa-3d-seen") === "1"; localStorage.setItem("aa-3d-seen", "1"); } catch (e) {}
-  const flags = new URLSearchParams(location.search);
-  const direct = reduced || (embedded && small) || flags.has("explore") || (!flags.has("intro") && (seen || store.get("aa-machined")));
-  if (direct) skip(true);
-  else setPhase("intro");
+  if (seen && state.phase === "intro" && !/[?&]intro\b/.test(location.search)) skip();
 }
 const startHash = location.hash;
 if (/^#\/(?:p\/)?[\w-]+$/.test(startHash)) route(startHash);
-
-// Optional workshop shift. Free exploration stays available throughout.
-if (!embedded) {
-  const css = document.createElement('style');
-  css.textContent = `
-  #shiftLaunch,#shift {color:#eeeef5;background:#181b21f5;border:1px solid #ffffff24;font:15px/1.5 Archivo, sans-serif;border-radius:18px;box-shadow:0 14px 50px #0005}
-  #shiftLaunch{position:fixed;z-index:35;left:16px;top:clamp(94px,16vh,150px);padding:10px 16px;border-radius:30px}
-  body:not(.phase-board) #shiftLaunch,body:has(#panel:not([hidden]),#oled:not([hidden])) #shiftLaunch{display:none}
-  #shift{margin:auto;width:min(430px,94vw);max-height:88dvh;padding:24px;box-sizing:border-box}
-  #shift::backdrop{background:#06080d66}
-  #shift header,#shift .pair{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  #shift header,#shift small{color:#a3e5cc;font:12px monospace;letter-spacing:1px}
-  #shift h2{font-size:26px;margin:22px 0 10px;line-height:1.1}
-  #shift p{color:#c1c5d0;margin:12px 0 20px}
-  #shift button,#shift a{display:block;padding:10px 14px;border-radius:10px;color:inherit;background:#ffffff0d;text-decoration:none;margin:6px 0;text-align:left}
-  #shift button:hover,#shift a:hover{background:#ffffff20}
-  #shift .go{background:#afe6cf;color:#102820;font-weight:600;width:100%;margin-top:18px;text-align:center}
-  #shift .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:44%}
-  #shift .grid>*{aspect-ratio:1;margin:0;border-radius:8px;background:#323640;padding:0}
-  #shift .grid .lit{background:#a9caff;box-shadow:0 0 12px #538cff66}
-  #shift input,#shift canvas{width:100%;accent-color:#afe6cf}
-  #shift canvas{background:#0c1618;border-radius:10px}
-  #shift output{display:block;color:#afe6cf;font:14px monospace;margin-top:12px}
-  `;
-  document.head.append(css);
-  const launch=document.createElement('button'), d=document.createElement('dialog');
-  launch.id='shiftLaunch'; d.id='shift'; d.setAttribute('aria-labelledby','task');
-  document.body.append(launch,d);
-  d.addEventListener('keydown',e=>e.stopPropagation());
-  const key='arya-shift-v1';
-  let step=Number(store.get(key))||0;
-  if(!Number.isInteger(step)||step<0||step>5)step=0;
-  function save(n){
-    step=n;store.set(key,String(n));
-    launch.textContent=n===5?'✓ Shift complete':n?'Resume shift · '+n+'/5':'Play workshop';
-  }
-  save(step);
-  const titles=['First shift','Machine the fixture','Tune the circuit','Light the cube','Boot the terminal','Workshop online'];
-  const q=s=>d.querySelector(s);
-  function show(){
-    d.innerHTML='<header>WORKSHOP &nbsp; '+step+' / 5<button id="free">Explore freely ×</button></header><h2 id="task">'+titles[step]+'</h2><div id="station"></div><output role="status"></output>';
-    q('#free').onclick=()=>d.close();
-    const station=q('#station'), note=t=>q('output').textContent=t;
-    function action(label,fn,primary=false){
-      const b=document.createElement('button');b.textContent=label;b.onclick=fn;
-      if(primary)b.className='go';station.append(b);return b;
-    }
-    function link(slug,name){
-      const a=document.createElement('a');a.href='project.html?p='+slug;a.textContent=name+' ↗';a.target='_blank';a.rel='noopener';station.append(a);
-    }
-    function advance(){save(step+1);show()}
-    if(!step){
-      clearTimeout(state.autoPower);if(state.powered)powerOff();
-      station.innerHTML='<p>My bench needs a test run. Bring up the power, cut the aluminium plate and check the electronics. Your progress saves on this device.</p>';
-      action('Flip SW1 · Power on',()=>{powerOn();advance()},true);
-    }else if(step===1){
-      station.innerHTML='<p>The stock is 20 mm thick. The program calls for a 20 mm face mill to flatten the top. Select the matching tool to run the simulation.</p>';
-      for(const size of [6,20,12])action('Ø '+size+' mm '+(size===20?'face mill':'end mill'),()=>{
-        if(size!==20)return note('Check the diameter in the setup sheet.');
-        d.close();
-        const observer=new MutationObserver(()=>{
-          if(!body.classList.contains('phase-board'))return;
-          observer.disconnect();powerOn();save(2);show();
-        });
-        observer.observe(body,{attributes:true,attributeFilter:['class']});
-        $('#replay').click();
-      });
-    }else if(step===2){
-      station.innerHTML='<p>Centre the green trace at 2.50 V. Adjust the lower resistor in a 5 V divider with a fixed 1 kΩ upper resistor.</p><canvas width="680" height="200"></canvas><label>Lower resistance <input type="range" min="100" max="3000" step="100" value="400"></label>';
-      const input=q('input'), c=q('canvas').getContext('2d');
-      const voltage=()=>5*Number(input.value)/(1000+Number(input.value));
-      input.oninput=()=>{
-        c.clearRect(0,0,680,200);
-        for(let i=0;i<680;i+=40){c.fillStyle='#203637';c.fillRect(i,0,1,200);c.fillRect(0,i,680,1)}
-        c.fillStyle='#e8b966';for(let i=0;i<680;i+=16)c.fillRect(i,100,8,2);
-        c.fillStyle='#89ffd2';c.fillRect(0,198-voltage()*39.2,680,4);
-        note(input.value+' Ω  ·  '+voltage().toFixed(2)+' V');
-      };input.oninput();
-      action('Check voltage',()=>voltage()===2.5?advance():note(voltage()<2.5?'Increase the resistance.':'Decrease the resistance.'),true);
-    }else if(step===3){
-      station.innerHTML='<p>Match the left pattern on the right. The same pattern will light all three layers of the cube.</p><div class="pair"><div class="grid"></div>→<div class="grid"></div></div>';
-      let mask=0;const target=341;
-      for(let i=0;i<9;i++){
-        const dot=document.createElement('span');if(target&(1<<i))dot.className='lit';
-        q('.grid').append(dot);
-        const b=action('',()=>{mask^=1<<i;b.setAttribute('aria-pressed',String(b.classList.toggle('lit')));note('')});
-        b.setAttribute('aria-label','LED '+(i+1));b.setAttribute('aria-pressed','false');
-        d.querySelectorAll('.grid')[1].append(b);
-      }
-      action('Upload pattern',()=>{if(mask!==target)return note('Check the corners and centre.');shiftMask=mask;powerOn();advance()},true);
-    }else if(step===4){
-      station.innerHTML='<p>One last check. Launch the program that uses distance and direction to identify a Western campus building.</p>';
-      for(const name of ['mini-spice','Westerndle','Arcadia'])action('> run '+name,()=>name==='Westerndle'?advance():note(name==='Arcadia'?'That’s the game hub. Try the campus game.':'That’s my circuit simulator.'));
-    }else{
-      station.innerHTML='<p>All five checks passed. The bench is yours. Open the project notes or play a round of Westerndle.</p><a href="https://westerndle.onrender.com" target="_blank" rel="noopener">Play Westerndle ↗</a>';
-      link('gcode-sim','G-code simulator');link('mini-spice','Circuit solver');link('led-matrix','LED cube');
-      action('Explore the board',()=>d.close(),true);
-      action('Restart shift',()=>{shiftMask=null;save(0);show()});
-    }
-    if(!d.open)d.showModal();
-    d.scrollTop=0;
-  }
-  d.onclose=()=>{if(!step)powerOn()};
-  launch.onclick=show;
-  if(new URLSearchParams(location.search).has('play')&&state.phase==='board')show();
-}
+else if (reduced || store.get("aa-machined")) setTimeout(skip, 50);

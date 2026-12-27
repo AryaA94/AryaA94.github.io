@@ -8,7 +8,7 @@ Arya Ananda's portfolio. Plain HTML/CSS/JS, no build step.
   pick-and-place machine. Every part on the board is a project; click one
   to open it. Some things on the bench open projects too (the scope, the
   e-paper display, the LED cube). "About me" dives the camera into the
-  board's OLED. Switch between Board and Schematic.
+  board's OLED. There are also X-ray and schematic views.
 - `work.html`: the same projects as a plain list (also where the 3D page
   sends browsers without WebGL).
 

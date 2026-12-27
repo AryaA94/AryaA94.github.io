@@ -1,88 +1,62 @@
-// Lab interaction details: visible hold-to-confirm and contextual tips.
+// Interaction details: squash toggles, hold to confirm, magnetic headline letters, the dither burst on the portrait,
+// a one-time tip pill in the Lab. Everything here responds to a press or the pointer; nothing loops on its own.
 (() => {
   "use strict";
   const { $, $$, h, reduce } = window.AA;
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 
-  /* ---------- deliberate clear/delete with visible, time-based confirmation ---------- */
-  const HOLD_MS = 750;
-  for (const [sel, word, success] of [["#cube-clear", "clear", "Frame cleared"], ["#cube-del", "delete", "Frame deleted"]]) {
+  /* ---------- the top bar steps aside while you read down, and comes back when you scroll up ---------- */
+  (function bar() { const b = $("#topbar"); if (!b) return; let last = scrollY;
+    addEventListener("scroll", () => { const y = scrollY; b.classList.toggle("away", y > 300 && y > last + 4); if (y < last - 4 || y < 300) b.classList.remove("away"); last = y; }, { passive: true }); })();
+
+  /* ---------- toggles squash instead of wiggling ---------- */
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[aria-pressed], .seg button, .filters button, .tabs button"); if (!t || reduce) return;
+    t.classList.remove("wig", "sq"); void t.offsetWidth; t.classList.add("sq"); t.addEventListener("animationend", () => t.classList.remove("sq"), { once: true });
+  });
+
+  /* ---------- hold to confirm: Clear and Delete throw work away, so they need a deliberate hold ---------- */
+  for (const [sel, word] of [["#cube-clear", "clear"], ["#cube-del", "delete"]]) {
     const b = $(sel); if (!b) continue;
-    const label = "Hold to " + word;
-    const fill = h("span", { class: "hold-fill", "aria-hidden": "true" });
-    const text = h("span", { class: "hold-label" }, label);
-    b.replaceChildren(fill, text);
-    b.title = "Hold for ¾ second to " + word + " this frame";
-    b.classList.add("hold");
-
-    let active = null, raf = 0, resetTimer = 0, armed = false, completedAt = -Infinity;
-    const progress = value => fill.style.setProperty("--hold-progress", String(value));
-    const reset = () => {
-      clearTimeout(resetTimer); b.classList.remove("holding", "hold-done"); progress(0);
-    };
-    const cancel = () => {
-      if (!active) return;
-      active = null; cancelAnimationFrame(raf); raf = 0; reset();
-    };
-    const tick = now => {
-      if (!active) return;
-      if (b.disabled || document.hidden || !b.closest("[role=tabpanel]") || b.closest("[role=tabpanel]").hidden) { cancel(); return; }
-      const fraction = Math.min(1, (now - active.started) / HOLD_MS);
-      progress(reduce && fraction < 1 ? Math.floor(fraction * 4) / 4 : fraction);
-      if (fraction < 1) { raf = requestAnimationFrame(tick); return; }
-
-      // Exactly one action per hold. Keep the completed fill visible briefly.
-      active = null; raf = 0; completedAt = now;
-      b.classList.remove("holding"); b.classList.add("hold-done"); progress(1);
-      armed = true;
-      try { b.click(); } finally { armed = false; }
-      window.AA.toast(success);
-      resetTimer = setTimeout(reset, 240);
-    };
-    const start = (kind, id) => {
-      if (active || b.disabled || b.classList.contains("hold-done")) return;
-      reset(); b.classList.add("holding");
-      active = { kind, id, started: performance.now() };
-      raf = requestAnimationFrame(tick);
-    };
-    // The lab's existing click handler runs only after a complete hold.
-    b.addEventListener("click", e => {
-      if (armed) return;
-      e.preventDefault(); e.stopImmediatePropagation();
-      if (performance.now() - completedAt > 500) window.AA.toast("Hold until the bar fills to " + word);
-    }, true);
-    b.addEventListener("pointerdown", e => {
-      if (e.button !== 0 || !e.isPrimary) return;
-      start("pointer", e.pointerId);
-    });
-    b.addEventListener("pointermove", e => {
-      if (!active || active.kind !== "pointer" || active.id !== e.pointerId) return;
-      const r = b.getBoundingClientRect();
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) cancel();
-    });
-    for (const event of ["pointerup", "pointerleave", "pointercancel", "lostpointercapture"]) {
-      b.addEventListener(event, e => {
-        if (active?.kind === "pointer" && active.id === e.pointerId) cancel();
-      });
-    }
-    window.addEventListener("pointerup", e => {
-      if (active?.kind === "pointer" && active.id === e.pointerId) cancel();
-    });
-    b.addEventListener("contextmenu", e => { if (active || performance.now() - completedAt < 500) e.preventDefault(); });
-    b.addEventListener("keydown", e => {
-      if (e.key !== " " && e.key !== "Enter") return;
-      e.preventDefault();
-      if (!e.repeat) start("keyboard", e.key);
-    });
-    b.addEventListener("keyup", e => {
-      if (e.key !== " " && e.key !== "Enter") return;
-      e.preventDefault();
-      if (active?.kind === "keyboard" && active.id === e.key) cancel();
-    });
-    b.addEventListener("blur", cancel);
-    window.addEventListener("blur", cancel);
-    document.addEventListener("visibilitychange", () => { if (document.hidden) cancel(); });
+    const label = b.textContent; b.textContent = "Hold to " + word; b.title = "Press and hold to " + word + " this frame"; b.classList.add("hold");
+    let timer = 0, armed = false;
+    const start = () => { b.classList.add("holding"); timer = setTimeout(() => { armed = true; b.classList.remove("holding"); b.click(); armed = false; }, 650); };
+    const stop = () => { clearTimeout(timer); b.classList.remove("holding"); };
+    b.addEventListener("click", (ev) => { if (!armed) { ev.stopImmediatePropagation(); window.AA.toast("Keep holding to " + word); } }, true);
+    b.addEventListener("pointerdown", start); for (const ev of ["pointerup", "pointerleave", "pointercancel", "blur"]) b.addEventListener(ev, stop);
+    b.addEventListener("keydown", (ev) => { if ((ev.key === " " || ev.key === "Enter") && !ev.repeat) { ev.preventDefault(); start(); } });
+    b.addEventListener("keyup", (ev) => { if (ev.key === " " || ev.key === "Enter") stop(); });
   }
+
+  /* ---------- magnetic type: the letters of the name lean toward the pointer ---------- */
+  (function magneticName() {
+    const name = $(".name"); if (!name) return;
+    name.setAttribute("aria-label", name.textContent.trim().replace(/\s+/g, " "));
+    const letters = [];
+    $$(":scope > span", name).forEach((w) => { const txt = w.textContent; w.textContent = ""; w.setAttribute("aria-hidden", "true"); [...txt].forEach((ch) => { const s = document.createElement("span"); s.className = "ch"; s.textContent = ch; w.append(s); letters.push(s); }); });
+    if (reduce || !matchMedia("(hover: hover)").matches) return;
+    let raf = 0, px = 0, py = 0;
+    const hero = $("#top");
+    hero.addEventListener("pointermove", (e) => { px = e.clientX; py = e.clientY; if (!raf) raf = requestAnimationFrame(() => { raf = 0; for (const s of letters) { const r = s.getBoundingClientRect(), dx = px - (r.left + r.width / 2), dy = py - (r.top + r.height / 2), d = Math.hypot(dx, dy), R = 190; if (d < R) { const k = (1 - d / R) * 16; s.style.transform = "translate(" + (dx / (d || 1)) * k + "px," + (dy / (d || 1)) * k + "px)"; } else s.style.transform = ""; } }); }, { passive: true });
+    hero.addEventListener("pointerleave", () => letters.forEach((s) => (s.style.transform = "")));
+  })();
+
+  /* ---------- dither burst: click the portrait and its pixels scatter, then settle back ---------- */
+  (function burst() {
+    const box = $("#portrait"); if (!box || reduce) return;
+    box.addEventListener("click", () => {
+      const lens = $(".lens", box); if (!lens) return;
+      const lx = lens.getContext("2d"), d = lx.getImageData(0, 0, lens.width, lens.height).data, cell = box.clientWidth / lens.width;
+      const parts = []; for (let i = 0; i < lens.width * lens.height; i += 3) if (d[i * 4] > 150 && Math.random() < .55) parts.push({ x: (i % lens.width) * cell, y: Math.floor(i / lens.width) * cell });
+      const cv = document.createElement("canvas"); cv.className = "burst"; cv.width = box.clientWidth; cv.height = box.clientHeight; box.append(cv); const cx = cv.getContext("2d");
+      const cxm = cv.width / 2, cym = cv.height * .4; parts.forEach((p) => { const a = Math.atan2(p.y - cym, p.x - cxm), v = 40 + Math.random() * 150; p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v; });
+      box.classList.add("bursting"); const t0 = performance.now(), T = 1500;
+      const tick = (now) => { const t = (now - t0) / T; cx.clearRect(0, 0, cv.width, cv.height); if (t >= 1) { cv.remove(); box.classList.remove("bursting"); return; }
+        const out = t < .35 ? Math.sin((t / .35) * Math.PI / 2) : 1 - Math.pow((t - .35) / .65, 2.2) * 1; cx.fillStyle = "#d6c8ff";
+        for (const p of parts) cx.fillRect(p.x + p.vx * out * .9, p.y + p.vy * out * .9, cell, cell);
+        requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+    });
+  })();
 
   /* ---------- tap-pill tip in the Lab: says what to do next, once, and remembers you got it ---------- */
   (function labTip() {

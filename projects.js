@@ -6,8 +6,7 @@ window.PROFILE = {
   "role": "Electrical Engineering, AI Systems option · Western University",
   "location": "London, Ontario",
   "mascot": "",
-  "portfolioFeatured": ["mini-spice", "cnc-tool-wear", "gcode-sim", "spi-master-verif", "can-isotp-c", "westerndle"],
-  "intro": "I’m a second-year Electrical Engineering student at Western University, studying AI systems and building electronics, embedded tools, and full-stack software.",
+  "intro": "Electrical engineering student at Western. I build hardware that senses things and software that makes sense of it. This is everything I've made so far.",
   "nowRunning": [
     {
       "label": "CNC tool-wear monitor",
@@ -39,27 +38,15 @@ window.PROFILE = {
     },
     {
       "title": "CNC programming co-op",
-      "org": "",
-      "dates": "Four-month co-op",
-      "body": "Programmed CNC mills and worked with ProNest and AutoCAD on nesting, drawings and tolerance checks. Assisted with part inspection, reverse engineering and smaller Mastercam programming tasks. That experience led to my G-code simulator and CNC tool-wear monitor."
-    },
-    {
-      "title": "Western Formula Racing",
-      "org": "Western University design team",
-      "dates": "",
-      "body": ""
-    },
-    {
-      "title": "Western Baja Racing",
-      "org": "Western University design team",
-      "dates": "",
-      "body": "Programmed an ESP32 microcontroller to work with a laser and receiver, and tested the system with the team."
+      "org": "[Company name]",
+      "dates": "[Dates]",
+      "body": "Wrote G-code for CNC mills every day. That turned into gcode-sim, and then the CNC tool-wear monitor."
     },
     {
       "title": "Open to roles",
       "org": "",
       "dates": "Now",
-      "body": "Seeking a four-month Summer 2027 co-op (May–August)."
+      "body": "Open to co-op and internship roles."
     }
   ],
   "about": {
@@ -71,7 +58,7 @@ window.PROFILE = {
     "now": [
       "Studying Electrical Engineering at Western",
       "Training an on-device model for the tool-wear monitor",
-      "Seeking Summer 2027 co-op · May–August"
+      "Open to co-op and internship roles"
     ]
   },
   "email": "aryaanandawork@gmail.com",
@@ -1491,29 +1478,147 @@ window.PROJECTS = [
   {
     "slug": "wfr-swan-mount",
     "title": "Rear wing swan mount",
-    "tagline": "CAD, SolidWorks, FEA modelling and testing of a rear wing swan mount for Western Formula Racing.",
+    "tagline": "Choosing the material and shape of a Formula car's rear-wing swan mount, using SolidWorks FEA and topology studies.",
     "type": "hardware",
     "year": 2026,
-    "status": "Write-up in progress",
+    "status": "Design study complete",
     "tags": [
       "SolidWorks",
       "FEA",
-      "CAD",
+      "Topology optimization",
+      "Carbon fibre",
       "Western Formula Racing"
     ],
-    "summary": "",
-    "specs": [],
-    "sections": [],
-    "links": [],
-    "stub": true,
-    "todo": [
-      "Problem and the loads it must carry",
-      "CAD model and design alternatives",
-      "FEA setup, mesh and results",
-      "Testing",
-      "What I did versus the wider team"
+    "summary": "For Western Formula Racing's rear wing, my team of three compared designs and materials for the swan mount, the bracket that carries the wing's aerodynamic loads. We analysed the existing part in SolidWorks, tested a ribbed concept and a solid concept with FEA, ran a topology study, and recommended a solid carbon-fibre laminate about 3 mm thick.",
+    "specs": [
+      [
+        "Tool",
+        "SolidWorks (static studies and a topology study)"
+      ],
+      [
+        "Loads applied",
+        "Two forces from the study: 125.4 N and -11.9 N, with the mounting points fixed"
+      ],
+      [
+        "Original part peak strain",
+        "5.926e-05 (AR25-03004)"
+      ],
+      [
+        "Ribbed concept peak strain",
+        "2.875e-05, concentrated at one cutout"
+      ],
+      [
+        "Solid concept peak strain",
+        "3.020e-05"
+      ],
+      [
+        "Recommended layup",
+        "Solid carbon-fibre laminate, 3.0 mm (10 to 12 plies)"
+      ],
+      [
+        "Topology study mass",
+        "3.406 kg element mass (study result)"
+      ]
     ],
-    "onBoard": false
+    "sections": [
+      {
+        "heading": "Objective",
+        "body": "Select the safest, stiffest and most reliable material for the rear-wing swan mount and arrive at the most optimal design. The requirements were high stiffness under aerodynamic loads, resistance to shear and torsion, minimal deflection, low weight, and predictable failure behaviour."
+      },
+      {
+        "heading": "Starting point",
+        "body": "We began with the existing swan mount, part AR25-03004 in the rear wing assembly, a bracket with triangular cutouts, and sketched its key dimensions in SolidWorks. Its FEA gave the baseline strain to beat."
+      },
+      {
+        "heading": "Concepts we compared",
+        "body": "We modelled a new concept in a static study, then tried an alternate, smoother solid shape. A topology study on the concept showed where material could be removed and where it had to stay,."
+      },
+      {
+        "heading": "Why not a foam-core sandwich",
+        "body": "A foam core has far lower shear strength than the carbon skins around it: the deck cites 0.8 to 1.1 MPa for the core against 70 to 90 MPa for the facesheet. Under a point load the weak core bulges, the skins separate and the panel delaminates. A solid carbon plate has no core and no core-to-skin interface, so that failure mode is gone and failure is strength-based and predictable."
+      },
+      {
+        "heading": "Carbon fibre or aluminium",
+        "body": "Carbon fibre against 6061-T6 aluminium, using the figures in our comparison: density 1.5 against 2.7 g/cc, tensile strength 900 to 1500 against 280 to 320 MPa, stiffness 125 against 69 GPa. For the swan mount that gives higher stiffness-to-weight and strength-to-weight, no plastic deformation and better fatigue resistance."
+      },
+      {
+        "heading": "Thickness",
+        "body": "We recommended 3.0 mm, about 10 to 12 plies: thick enough to carry the wing loads, thin enough to stay light, and consistent with the strain levels seen in the FEA."
+      },
+      {
+        "heading": "Recommendation",
+        "body": "A solid carbon-fibre laminate. It removes the weak-core problem, spreads the load smoothly, and the ribbed cutout version showed localized strain spikes in FEA, which the team compared to the risk zones of core shear failure."
+      }
+    ],
+    "links": [],
+    "todo": [
+      "Your own role: which analyses, CAD or write-up you did, versus Anthony and Luca",
+      "Is the team's '40% lower strain' figure measured against the original or between the two concepts? The slide screenshots show 2.875e-05 and 3.020e-05",
+      "What the load cases (125.4 N and -11.9 N) represent and where they came from",
+      "Whether the recommendation was adopted or built by Western Formula Racing",
+      "Any limitations: mesh size, assumed material properties, no physical test"
+    ],
+    "onBoard": false,
+    "dates": "Fall 2025 \u00b7 presented 2025-12-04",
+    "team": "3 (Arya, Anthony, Luca)",
+    "role": "Team project",
+    "featured": true,
+    "figures": [
+      {
+        "type": "image",
+        "src": "img/swan-initial.jpg",
+        "caption": "The existing swan mount sketched in SolidWorks inside the rear wing assembly, with its key dimensions.",
+        "after": "overview"
+      },
+      {
+        "type": "image",
+        "src": "img/swan-original-fea.jpg",
+        "caption": "FEA of the original part: equivalent strain with the mounting points fixed. Peak strain is 5.926e-05.",
+        "after": "approach"
+      },
+      {
+        "type": "image",
+        "src": "img/swan-ribbed-fea.jpg",
+        "caption": "FEA of our ribbed concept under the same loads. Peak strain is 2.875e-05, with a local hot spot near one cutout (red).",
+        "after": "approach"
+      },
+      {
+        "type": "image",
+        "src": "img/swan-solid-fea.jpg",
+        "caption": "FEA of the alternate solid shape. Strain is spread smoothly with no isolated hot spot; peak 3.020e-05.",
+        "after": "approach"
+      },
+      {
+        "type": "image",
+        "src": "img/swan-topology.jpg",
+        "caption": "Topology study: yellow and green regions must be kept, dark purple regions can be removed.",
+        "after": "approach"
+      },
+      {
+        "type": "image",
+        "src": "img/swan-evidence.jpg",
+        "caption": "Side by side: the ribbed version (top) against the solid version (bottom).",
+        "after": "results"
+      }
+    ],
+    "results": [
+      {
+        "v": "5.926e-05",
+        "l": "peak strain on the original part under the study loads"
+      },
+      {
+        "v": "2.875e-05",
+        "l": "peak strain on the ribbed concept, localized at one cutout"
+      },
+      {
+        "v": "3.020e-05",
+        "l": "peak strain on the solid concept, with no isolated hot spot"
+      },
+      {
+        "v": "3.0 mm",
+        "l": "recommended carbon-fibre thickness, 10 to 12 plies"
+      }
+    ]
   },
   {
     "slug": "buck-converter",
@@ -1566,32 +1671,3 @@ window.PROJECTS = [
     "onBoard": false
   }
 ];
-
-// Short instrument readouts keyed by stable project IDs.
-(() => {
-  const cards = {
-    "mini-spice":["#ffad79","How can I solve the same circuit in a terminal and a browser?","Parse the netlist|Stamp the circuit matrix|Solve and plot the response","Shared solver","Compiling the C++ engine to WebAssembly keeps both versions on the same calculations."],
-    "cnc-tool-wear":["#65dace","Can vibration flag a dull cutter before it spoils a part?","Sample mill vibration|Extract features in windows|Display and log tool health","Local readout","The OLED shows tool health at the machine while CSV files preserve each session."],
-    "modular-box-fan":["#bbabff","How can a grille protect fingers while letting air through?","Model the case from the drawing|Size the triangular openings|Assemble the supplied parts","Triangular grille","Triangles tile densely and fit within the 5 mm opening limit."],
-    "led-matrix":["#8bbdff","How can I address 27 LEDs with limited Uno pins?","Wire the cube|Multiplex the LEDs|Select patterns with a DIP switch","Multiplexing","Sharing pins keeps the cube within the Uno’s GPIO budget."],
-    "epaper-display":["#dfd5ba","How can I put music, weather and my schedule on one screen?","Power the Pi|Select a view with the joystick|Refresh the e-paper screen","Power conversion","The converter brings the 12 V input down to 5 V for the Pi."],
-    "gcode-sim":["#f5ce74","What will a program do before it reaches the mill?","Read the program|Check motion for errors|Estimate time, cost and weight","Preflight checks","Checking the program first lets the operator catch problems before machining."],
-    "spi-master-verif":["#84deba","How can I check that an SPI master follows the protocol?","Drive seeded transactions|Compare outputs with a scoreboard|Check coverage and mutations","Seeded tests","A seed makes random cases reproducible."],
-    "can-isotp-c":["#9fcafa","How do raw CAN bytes translate into physical signals?","Read the frame|Apply byte order and signedness|Scale and offset the signal","Signal definitions","A DBC subset supplies the rules for interpreting each frame."],
-    "rf-test-harness":["#efabce","How can I exercise RF test software without bench instruments?","Start simulated instruments|Run measurements over TCP|Check limits and report","Mock SCPI servers","The drivers can exercise their network interface against simulated equipment."],
-    "purple-plow":["#c5a1ff","How much of a campus path can the robot cover?","Simulate the sweep|Model battery and temperature|Inspect the dashboard","Coverage simulation","The team can inspect the sweep pattern at the concept stage."],
-    "power-systems-toolkit":["#fba596","How can I check my power system calculations?","Solve load flow|Calculate fault currents|Compare against reference cases","Independent checks","Hand calculations and pandapower provide separate points of comparison."],
-    "asset-reliability-dashboard":["#91d6f6","When should maintenance happen in a simulated fleet?","Load C-MAPSS into SQLite|Estimate remaining life|Compare maintenance costs","Simulated fleet","The dataset lets the pipeline connect degradation histories to maintenance estimates."],
-    "model-opt-bench":["#eea8f7","What does CPU inference speed cost in accuracy?","Benchmark the models|Apply CPU optimizations|Compare speed and accuracy","Single test machine","Keeping the hardware fixed makes the comparison easier to interpret."],
-    "dxf-takeoff":["#b2e588","How can a quantity schedule be checked against a drawing?","Read entities by layer|Convert measurements to metres|Export the schedule and markup","Coloured markup","It shows which geometry contributed to the schedule."],
-    "envi-daq":["#7ddeec","What happens when Wi-Fi drops during a logger transfer?","Fetch completed sessions|Resume interrupted downloads|Verify files and log attempts","Resumable transfers","A dropped connection need not restart a whole file."],
-    "noise-floor":["#f3bd88","How can I turn exam revision into a game with friends?","Choose a mode|Answer engineering questions|Score by answer rarity","Rarity scoring","Less common correct answers take the player deeper."],
-    "westerndle":["#d4afff","How can each guess narrow down a mystery campus building?","Guess a building|Compare its attributes|Follow the distance and direction","Compass feedback","A direction gives players a spatial clue alongside the building facts."],
-    "arcadia":["#ff99ac","How can different games share a leaderboard?","Register a game folder|Apply its scoring rule|Compare normalized scores","Common scale","Game-specific rules put scores on a shared 0 to 100 scale."],
-    "wfr-swan-mount":["#a3baff"],"buck-converter":["#ffcf99"],"line-follower":["#93e6d4"]
-  };
-  for (const p of window.PROJECTS) {
-    const [accent,problem,steps,decision,reason] = cards[p.slug] || ["#a78bfa"];
-    Object.assign(p,{accent,problem,steps:steps?.split("|"),decision,reason});
-  }
-})();
