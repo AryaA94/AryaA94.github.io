@@ -10,7 +10,7 @@ import { UnrealBloomPass } from "./post/UnrealBloomPass.js";
 import { OutputPass } from "./post/OutputPass.js";
 import { ShaderPass } from "./post/ShaderPass.js";
 import { RoomEnvironment } from "./RoomEnvironment.js";
-import { setLite, toonMat, outlineGroup, outlineChildren, outlineBox, setOutlinesVisible, setOutlineColor, INK } from "./toon.js?v=20261223.3";
+import { setLite, toonMat } from "./toon.js?v=20261226.6";
 import { buildBench } from "./bench.js";
 import { initMascot } from "./mascot.js";
 import { GCODE as CHECKED_GCODE, CHECK } from "./intro-gcode.js";
@@ -298,9 +298,7 @@ hmGeo.setAttribute("color", colAttr);
 hmGeo.setIndex(new THREE.BufferAttribute(hmIdx, 1));
 hmGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 200);
 const aluMat = toonMat({ vertexColors: true, metalness: 1, roughness: 0.42 });
-const plateMeshes = []; // everything that makes up the machined plate (hidden in X-ray)
 const stockTop = new THREE.Mesh(hmGeo, aluMat);
-plateMeshes.push(stockTop);
 stockTop.receiveShadow = true;
 scene.add(stockTop);
 
@@ -325,7 +323,6 @@ function makeStrip(cells, normal) {
   const m = new THREE.Mesh(g, sideMat);
   m.castShadow = m.receiveShadow = true;
   scene.add(m);
-  plateMeshes.push(m);
   strips.push({ cells, attr: g.attributes.position });
 }
 makeStrip([...Array(NX)].map((_, i) => i), [0, 0, -1]);
@@ -339,7 +336,6 @@ makeStrip([...Array(NZ)].map((_, j) => j * NX + NX - 1), [1, 0, 0]);
   b.position.y = STOCK.z[0];
   b.castShadow = true;
   scene.add(b);
-  plateMeshes.push(b);
 }
 
 let dI0, dI1, dJ0, dJ1;
@@ -635,7 +631,6 @@ boardRoot.visible = false;
 scene.add(boardRoot);
 const P = (bx, by, y = BT) => new THREE.Vector3(bx, y, -by);
 
-// materials shared by the parts (X-ray fades them all)
 const M = {
   plastic: toonMat({ color: 0x17171a, roughness: 0.55, metalness: 0 }),
   tin: toonMat({ color: 0xd2d4d8, roughness: 0.3, metalness: 1 }),
@@ -651,7 +646,6 @@ const M = {
   oledPcb: toonMat({ color: 0x1b2433, roughness: 0.6 }),
   glass: toonMat({ color: 0x050507, roughness: 0.1, metalness: 0.2 }),
 };
-const xrayMats = Object.values(M);
 
 function textTexture(lines, w, h, { color = "#9d9aa4", px = 26, bold = false, align = "center", bg = null } = {}) {
   const S = 512 / Math.max(w, h);
@@ -676,7 +670,6 @@ function decal(tex, w, h, y) {
   m.rotation.x = -Math.PI / 2;
   m.position.y = y;
   m.material.userData.alpha = true; // text decals always need blending
-  xrayMats.push(m.material);
   return m;
 }
 const box = (w, h, d, mat, x = 0, y = 0, z = 0) => {
@@ -951,7 +944,6 @@ function addPart(spec, parent = boardRoot) {
   const [bx, by] = spec.at;
   group.position.copy(P(bx, by));
   parent.add(group);
-  outlineGroup(group);
   const cx = built.cx || 0;
   const hit = new THREE.Mesh(new THREE.BoxGeometry(built.w + 2, built.top + 4, built.h + 2), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   hit.position.set(cx, (built.top + 4) / 2, 0);
@@ -1193,7 +1185,6 @@ for (const part of projectParts) {
 }
 
 /* the board itself, with its artwork painted on a canvas */
-let innerLayer, mainBoardMesh, xrayHide = null;
 const boardMats = [];
 const boardEdgeMat = toonMat({ color: 0xb7a77a, roughness: 0.8 });
 function boardMesh(tex, w, h) {
@@ -1378,26 +1369,9 @@ function buildBoard() {
   tex.repeat.set(1 / BW, 1 / BH);
   tex.offset.set(0.5, 0.5);
 
-  mainBoardMesh = boardMesh(tex, BW, BH);
+  const mainBoardMesh = boardMesh(tex, BW, BH);
   boardRoot.add(mainBoardMesh);
 
-  // inner ground plane, only shown in X-ray
-  const ic = document.createElement("canvas");
-  ic.width = 1024; ic.height = 652;
-  const ix = ic.getContext("2d");
-  ix.fillStyle = "#0d0919"; ix.fillRect(0, 0, 1024, 652);
-  ix.strokeStyle = "rgba(139,92,246,.16)"; ix.lineWidth = 2;
-  for (let k = -700; k < 1100; k += 18) { ix.beginPath(); ix.moveTo(k, 0); ix.lineTo(k + 652, 652); ix.stroke(); }
-  ix.fillStyle = "#05030c";
-  for (let k = 0; k < 160; k++) { ix.beginPath(); ix.arc(rnd() * 1024, rnd() * 652, 3 + rnd() * 3, 0, 7); ix.fill(); }
-  ix.font = '700 34px "JetBrains Mono", monospace'; ix.fillStyle = "rgba(196,176,255,.55)"; ix.fillText("L2 · GND", 30, 620);
-  const itex = new THREE.CanvasTexture(ic);
-  itex.colorSpace = THREE.SRGBColorSpace;
-  innerLayer = new THREE.Mesh(new THREE.PlaneGeometry(BW - 4, BH - 4), new THREE.MeshBasicMaterial({ map: itex, transparent: true, opacity: 0 }));
-  innerLayer.rotation.x = -Math.PI / 2;
-  innerLayer.position.y = BT / 2;
-  innerLayer.visible = false;
-  boardRoot.add(innerLayer);
 }
 
 /* hover outline */
@@ -1929,29 +1903,6 @@ function setView(v) {
   state.view = v;
   markShadows();
   document.querySelectorAll(".views button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
-  const xray = v === "xray";
-  // X-ray is a blueprint: dark blue background, the bench hidden, parts as ghosts with
-  // cyan outlines, and the board's inner copper layer showing through
-  setOutlinesVisible(xray);
-  setOutlineColor(xray ? 0x6d44c9 : INK);
-  scene.background.set(xray ? 0x0a0716 : BG); scene.fog.color.set(xray ? 0x0a0716 : BG);
-  if (bench) bench.group.visible = !xray;
-  for (const m of plateMeshes) m.visible = !xray;
-  // X-ray stays fully opaque (see-through parts are what made it slow): part bodies hide,
-  // leaving their cyan outline shells as silhouettes, and the main board's top is peeled
-  // off to show the copper layer under it
-  if (!xrayHide) {
-    xrayHide = [];
-    for (const root of [boardRoot, ...expBoards.map((e) => e.group)]) root.traverse((o) => {
-      if (o.isMesh && !o.userData.isOutline && o !== innerLayer && !Array.isArray(o.material) && (o.material.isMeshLambertMaterial || o.material.isMeshStandardMaterial) && o.material.colorWrite) xrayHide.push(o);
-    });
-  }
-  for (const m of xrayHide) m.visible = !xray;
-  if (mainBoardMesh) mainBoardMesh.visible = !xray;
-  if (innerLayer) {
-    innerLayer.visible = xray;
-    innerLayer.material.opacity = xray ? 1 : 0;
-  }
   const sch = $("#schematic");
   if (v === "schematic") {
     buildSchematic();
@@ -2081,8 +2032,6 @@ function applyTier() {
     renderer.shadowMap.enabled = shadows;
     scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
   }
-  setOutlinesVisible(state.view === "xray");
-  for (const m of plateMeshes) m.visible = state.view !== "xray";
   markShadows();
 }
 function adaptQuality(now, ms) {
@@ -2222,7 +2171,7 @@ function tick(now) {
   updateTags();
   if (window.__gfxFrame) window.__gfxFrame();
   if (state.view !== "schematic") {
-    if (composer && state.view !== "xray") composer.render(); else renderer.render(scene, camera);
+    if (composer) composer.render(); else renderer.render(scene, camera);
   }
 }
 
@@ -2231,15 +2180,6 @@ function tick(now) {
 resetStock();
 placeTool(0, 0, 60);
 showLine(0);
-outlineGroup(holder);
-{
-  const hull = outlineBox(SX[1] - SX[0], 20, STOCK_D, 0.95);
-  hull.position.set(0, STOCK.z[0] / 2, STOCK_ZC);
-  scene.add(hull);
-  plateMeshes.push(hull);
-}
-outlineChildren(boardRoot);
-for (const eb of expBoards) outlineChildren(eb.group);
 buildBoard();
 bench = buildBench({ stock: STOCK, benchY: BENCH_Y, epaperTex: epaperTexture(), lite, glow: addGlow });
 scene.add(bench.group);

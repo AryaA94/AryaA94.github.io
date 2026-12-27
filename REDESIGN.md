@@ -12,7 +12,7 @@ This draft aims for a restrained editorial/engineering portfolio, while preservi
 ## Before merging
 - Review desktop and mobile in actual browsers, including a low-powered laptop and touch device.
 - Test every navigation and filter, project case study, source and demo link, no-JavaScript fallback, keyboard focus and reduced motion.
-- Check direct workbench entry, replay, camera controls, picking, schematic, X-ray and layout modes, resize and background/foreground transitions.
+- Check direct workbench entry, replay, camera controls, picking, schematic and layout modes, resize and background/foreground transitions.
 - Profile startup, frame pacing and GPU memory on real devices (use the existing `?stats` mode). Target responsive 60fps on capable desktops, with an adaptive lower-quality path on weaker devices; do not claim a measured performance gain until measured.
 - Replace generic project copy with owner-verified information and add approved media.
 - Verify résumé link, experience dates and roles, contact links, contrast and screen-reader behavior.

@@ -19,5 +19,5 @@ The grouped index, keyboard navigation and changing accent take inspiration from
 2. Select Exhibit, Tab to the index. Use arrows, Home and End. Verify the title, motif, tiles and link change. Open a case, follow its contents and Next, then return to Grid.
 3. At 390 by 844 CSS pixels reload. Check Grid default, all four probe buttons, stacked Exhibit, long titles, the lab and horizontal overflow. Add an LED frame, release Delete early, then hold to completion.
 4. Emulate reduced motion and transparency and reload. Confirm no idle scan, manual probing, readable motifs, solid navigation and visible keyboard focus.
-5. Test board.html in a fresh profile, then revisit. Check Board, X-ray, Schematic and the explicit intro replay. Compare desktop ?fixed with mobile. Check WebGL errors and the adaptive tier on slow devices.
+5. Test board.html in a fresh profile, then revisit. Check Board and Schematic and the explicit intro replay. Compare desktop ?fixed with mobile. Check WebGL errors and the adaptive tier on slow devices.
 6. Run Chrome DevTools Lighthouse in Mobile navigation mode with a cold cache three times. Record the median performance score against the target of 85, layout shift and contrast findings. Repeat on a case page.
