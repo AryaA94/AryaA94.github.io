@@ -1,0 +1,112 @@
+/* Portfolio reading mode. Workshop keeps its independent dark studio styling. */
+:root[data-theme="light"]{color-scheme:light;--bg:#f7f6f2;--bg-2:#efeee9;--surface:#fff;--surface-2:#eeece7;--ink:#232127;--ink-2:#54505a;--ink-3:#68636d;--line:#dcd9d3;--line-2:#c8c3ca;--acc:#6540a0;--acc-fill:#6540a0;--acc-soft:#eae2f5;--ok:#21764f;--cu:#875731;--warn:#975e19;--plot-bg:#f8f7f4;--plot-ink:#27242f;--plot-grid:#dedbe2}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#111017;--bg-2:#18151f;--surface:#1d1a25;--surface-2:#25212e;--line:#332f3e;--line-2:#484151;--ink:#f7f4fa;--ink-2:#c3bdcd;--ink-3:#a59cae;--acc:#c2a6ff;--acc-fill:#9d7de0}
+:root{--wrap:1200px;--r:10px;--gut:clamp(17px,4vw,46px)}
+.portfolio .topbar,.portfolio .topbar.away{background:var(--bg);border-bottom:1px solid var(--line);padding-inline:max(var(--gut),calc((100% - var(--wrap))/2 + var(--gut)));height:66px}
+.portfolio .brand .mark{background:var(--acc);color:var(--bg);border:0;font-size:11px;letter-spacing:-1px;width:30px;height:30px}
+.portfolio .brand-name{display:block;letter-spacing:-.025em;font-size:15px}
+.rail-nav a{color:var(--ink-2);font-size:14px}
+.portfolio .bar-cta{background:var(--acc);color:var(--bg);border:0}
+.theme-button{min-height:38px;padding:0 9px;font-size:12px;border:1px solid var(--line);border-radius:6px;white-space:nowrap}
+.portfolio .bar-right{gap:9px}
+.portfolio main{padding-top:0}
+.intro{padding:132px 0 36px;display:grid;grid-template-columns:1.45fr 1fr;gap:56px;align-items:center}
+.intro-copy{min-width:0}
+.intro-kicker{font:500 11px/1.5 var(--mono);color:var(--acc);letter-spacing:.025em}
+.intro h1{font:700 clamp(44px,6vw,76px)/1.02 var(--display);letter-spacing:-.07em;margin:13px 0 19px}
+.intro h1 span{color:var(--acc)}
+.intro-lead{font:500 clamp(20px,2.1vw,27px)/1.38 var(--sans);max-width:27ch;letter-spacing:-.018em}
+.intro-school{font-size:15px;color:var(--ink-2);margin:18px 0 22px}
+.intro-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 15px}
+.intro-actions .textlink{text-decoration:none;font-size:14px}
+.portfolio .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.portfolio .btn.primary:hover{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.portfolio .btn:hover{background:var(--surface-2)}
+.intro-facts{display:grid;border:1px solid var(--line);background:var(--surface);border-radius:13px;padding:22px 25px;gap:14px;box-shadow:0 2px 6px #00000004}
+.intro-facts img{border-radius:50%;object-fit:cover;object-position:center 30%}
+.intro-facts dl div{display:grid;grid-template-columns:78px 1fr;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.intro-facts dt{color:var(--ink-3);font-size:12px}
+.intro-facts dd{margin:0;font-weight:500}
+.available{color:var(--ok)}
+.available .dot{margin-right:7px}
+.affiliations{display:flex;flex-wrap:wrap;gap:9px 16px;align-items:center;font-size:14px;padding:16px 0;border-block:1px solid var(--line);color:var(--ink-2)}
+.affiliations strong{font-weight:500;color:var(--ink)}
+.affiliations i{width:4px;height:4px;border-radius:50%;background:var(--acc)}
+.workshop-banner{display:flex;align-items:center;position:relative;overflow:hidden;border-radius:12px;background:#20172e;color:#f7f1ff;text-decoration:none;margin:25px 0 6px;min-height:143px;padding:22px 25px;gap:22px}
+.workshop-copy{z-index:1;flex:1}
+.workshop-copy .intro-kicker{color:#ba9def}
+.workshop-copy h2{font:600 24px/1.2 var(--display);letter-spacing:-.025em;margin:7px 0}
+.workshop-copy p{font-size:14px;color:#d1c4df;max-width:48ch}
+.workshop-art{position:absolute;right:2%;bottom:-10px;width:43%;opacity:.5;mask-image:linear-gradient(90deg,transparent,black 35%)}
+.workshop-art svg{display:block;width:100%;height:auto}
+.workshop-arrow{z-index:1;align-self:center;font-size:28px;border:1px solid #d7c2ff50;border-radius:50%;width:44px;height:44px;display:grid;place-items:center;transition:transform .2s}
+.workshop-banner:hover .workshop-arrow{transform:translate(2px,-2px)}
+.portfolio .block{padding-top:65px}
+.portfolio .block-head{margin-bottom:20px;padding-top:0;border:0}
+.portfolio .block-head h2{font:600 clamp(29px,3.2vw,40px)/1.12 var(--display);letter-spacing:-.04em}
+#featured-work{display:grid;gap:16px}
+.featured-project{display:grid;grid-template-columns:45% minmax(0,1fr);border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--surface);min-height:285px}
+.featured-media{display:block;align-self:stretch;text-decoration:none;overflow:hidden}
+.featured-art{height:100%;min-height:240px;position:relative;background:#1d1729;display:grid;place-items:center;overflow:hidden}
+.featured-art.real-image{background:#ecebea}
+.featured-art img{width:100%;height:100%;max-height:420px;object-fit:contain;display:block;transition:transform .35s}
+.featured-media:hover img{transform:scale(1.025)}
+.feature-drawing{width:91%;--acc:#c3a9ff;--ink:#f7f0fc;--line-2:#9c89bd}
+.feature-drawing svg{display:block;width:100%;height:auto;max-height:270px}
+.feature-drawing .m-line.draw{animation:none;stroke-dashoffset:0}
+.art-caption{position:absolute;bottom:12px;left:16px;color:#c4b7d4;font:10px var(--mono)}
+.featured-copy{padding:clamp(19px,3vw,34px);display:grid;align-content:center;gap:12px}
+.feature-meta{font:11px var(--mono);color:var(--ink-3)}
+.featured-copy h3{font:600 clamp(22px,2.5vw,31px)/1.14 var(--display);letter-spacing:-.035em}
+.featured-copy h3 a{text-decoration:none}
+.featured-copy>p{font-size:15px;color:var(--ink-2)}
+.feature-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:14px 0;gap:12px;border-block:1px solid var(--line)}
+.feature-stats dt{font:600 clamp(16px,1.9vw,24px)/1.2 var(--display);letter-spacing:-.035em;overflow-wrap:anywhere}
+.feature-stats dd{font-size:12px;color:var(--ink-2);margin:5px 0 0}
+.feature-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;font-size:13px}
+.feature-links a,.all-link{color:var(--acc);text-decoration:none;font-weight:600}
+.feature-links a:hover,.all-link:hover{text-decoration:underline}
+.all-link{display:inline-block;margin-top:20px}
+.portfolio .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.portfolio .pcard{--acc:var(--item,#a78bfa)}
+.portfolio .project-visual:not(.has-image){background:#211a2e;color:white}
+.portfolio .project-visual.has-image{background:#eeece9}
+.portfolio .project-visual .visual-label{color:#c8bed8}
+.portfolio .pcard:hover{border-color:var(--acc);transform:translateY(-2px)}
+.portfolio .palette,.portfolio .case .actionbar,.portfolio .actionbar{background:var(--surface);color:var(--ink)}
+.portfolio .filters button[aria-pressed=true]{background:var(--acc-soft);color:var(--acc)}
+.portfolio .pghead h1{color:var(--ink)}
+.portfolio .case-main{padding-top:110px}
+.portfolio .hero-visual{background:var(--surface)}
+.portfolio .probe{--ink:#f4ecff;--ink-2:#d6cae9;--cu:#ebc18e}
+.portfolio .probe-hud,.portfolio .pcb-hint{color:#e0d6ee}
+.portfolio :focus-visible{outline:2px solid var(--acc)}
+.portfolio .gl-dot{background:var(--acc)}
+.portfolio .btn.hold .hold-fill{background:var(--acc-soft);border-color:var(--acc)}
+@media(max-width:900px){
+ .portfolio .topbar,.portfolio .topbar.away{height:auto;min-height:82px}
+ .intro{padding-top:118px;grid-template-columns:1fr;gap:26px}
+ .intro-facts{grid-template-columns:56px 1fr;padding:15px;gap:14px;align-items:start}
+ .intro-facts img{width:56px;height:56px}
+ .portfolio .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:570px){
+ .portfolio .brand-name{font-size:13px}
+ .portfolio .bar-right{gap:5px}
+ .portfolio .bar-cta{font-size:12px;padding-inline:10px}
+ .portfolio .rail-nav a{font-size:12px}
+ .intro-facts{grid-template-columns:1fr}
+ .intro-facts img{display:none}
+ .intro h1{font-size:46px}
+ .intro-lead{font-size:21px}
+ .affiliations{font-size:12px;gap:8px}
+ .workshop-banner{padding:18px;gap:10px}
+ .workshop-art{width:68%;opacity:.25}
+ .workshop-copy h2{font-size:22px}
+ .featured-project{grid-template-columns:1fr}
+ .featured-art{min-height:190px;max-height:240px}
+ .featured-art img{max-height:240px}
+ .portfolio .grid{grid-template-columns:1fr}
+ .portfolio .block{padding-top:44px}
+}
+@media(prefers-reduced-motion:reduce){.featured-media img,.workshop-arrow{transition:none}}

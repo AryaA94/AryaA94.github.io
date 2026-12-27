@@ -38,7 +38,7 @@
   AA.cssVar = cssVar;
 
   /* ---------- text from profile ---------- */
-  $("#lede").textContent = F.intro || "";
+  $("#lede").textContent = "Second-year Electrical Engineering student at Western University."
   const now = (F.about && F.about.now) || [];
   $("#status").textContent = (now.find((t) => /open to|seeking/i.test(t)) || "").replace(/^./, (m) => m.toUpperCase());
   const lk = (n) => ((F.links || []).find((l) => l.label === n) || {}).href;
@@ -100,7 +100,7 @@
     );
     grid.append(card);
   }
-  let filter = "selected", activeTag = null;
+  let filter = "all", activeTag = null;
   const searchInput = $("#project-search"), count = $("#project-count");
   const buttons = $$("#filters button");
   const setFilter = value => {
@@ -150,7 +150,7 @@
   let items = [], sel = 0, palOpener = null;
   const actions = () => [
     ...P.map((p) => ({ label: p.title, hint: "Project · " + p.type, slug: p.slug, run: () => go("p/" + p.slug) })),
-    ...[["Projects", "projects"], ["Experience", "log"], ["Lab", "lab"], ["About", "about"], ["Contact", "contact"]].map(([l, id]) => ({ label: l, hint: "Section", run: () => { go(id); } })),
+    ...[["Selected work", "projects"], ["All projects", "archive"], ["Experience", "log"], ["Lab", "lab"], ["About", "about"], ["Contact", "contact"]].map(([l, id]) => ({ label: l, hint: "Section", run: () => { go(id); } })),
     { label: "Lab: Circuit solver", hint: "Lab", run: () => AA.openTab && AA.openTab("spice") },
     { label: "Lab: Toolpath viewer", hint: "Lab", run: () => AA.openTab && AA.openTab("path") },
     { label: "Lab: RC filter", hint: "Lab", run: () => AA.openTab && AA.openTab("rc") },

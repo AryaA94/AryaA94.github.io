@@ -37,7 +37,7 @@
     window.AA.setTag(t);
     bar.hidden = !t; bar.replaceChildren(...(t ? [h("span", {}, "Projects using ", h("b", {}, t)), h("button", { type: "button", onclick: () => setTag(null) }, "Clear ✕")] : []));
     renderBom();
-    if (t) $("#projects").scrollIntoView({ behavior: reduce ? "instant" : "smooth" });
+    if (t) $("#archive").scrollIntoView({ behavior: reduce ? "instant" : "smooth" });
   }
   $("#bom-more").addEventListener("click", () => { all = !all; renderBom(); });
   renderBom();

@@ -41,7 +41,7 @@ window.PROFILE = {
       "title": "CNC programming co-op",
       "org": "",
       "dates": "Four-month co-op",
-      "body": "Wrote G-code for CNC mills every day. That turned into gcode-sim, and then the CNC tool-wear monitor."
+      "body": "Programmed CNC mills and worked with ProNest and AutoCAD on nesting, drawings and tolerance checks. Assisted with part inspection, reverse engineering and smaller Mastercam programming tasks. That experience led to my G-code simulator and CNC tool-wear monitor."
     },
     {
       "title": "Western Formula Racing",
@@ -53,7 +53,7 @@ window.PROFILE = {
       "title": "Western Baja Racing",
       "org": "Western University design team",
       "dates": "",
-      "body": ""
+      "body": "Programmed an ESP32 microcontroller to work with a laser and receiver, and tested the system with the team."
     },
     {
       "title": "Open to roles",

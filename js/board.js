@@ -1772,7 +1772,7 @@ addEventListener("hashchange", () => route());
   $("#tagline").textContent = PROFILE.role || "";
   const links = (PROFILE.links || []).map((l) => `<a href="${esc(safeUrl(l.href))}" ${/^mailto:/.test(l.href) ? "" : 'target="_blank" rel="noopener noreferrer"'}>${esc(l.label)}</a>`);
   if (PROFILE.email) links.unshift(`<a href="#/contact">Email</a>`);
-  links.unshift(`<a class="primary home" href="index.html">← Home</a>`);
+  links.unshift(`<a class="primary home" href="index.html">← Exit to portfolio</a>`);
   $("#links").innerHTML = links.join("");
   $("#name").textContent = PROFILE.name || "Arya Ananda";
 
