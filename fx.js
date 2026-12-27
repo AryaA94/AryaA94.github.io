@@ -8,7 +8,7 @@
   /* ---------- background log ---------- */
   
   const gl = $("#gitlog");
-  (F.log || []).forEach((e) => {
+  (F.log || []).filter(e=>e.title!=="Open to roles").sort((a,b)=>Number(b.title.includes("co-op"))-Number(a.title.includes("co-op"))).forEach((e) => {
     const ph = (t) => h("span", { class: /^\[/.test(t) ? "tbd" : "" }, t);
     gl.append(h("li", {}, h("span", { class: "gl-dot" }),
       e.dates ? h("p", { class: "gl-top mono" }, ph(e.dates)) : null,

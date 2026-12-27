@@ -1,10 +1,17 @@
 (() => {
   const {h,$}=AA;
   $("#copy-email").onclick=()=>AA.copy(PROFILE.email,"Email copied");
+  const groups=[
+    ["Embedded & electronics",["ESP32","Arduino","PCB design","I²C","SystemVerilog"]],
+    ["Programming & data",["C++","Python","JavaScript","SQL","WebAssembly"]],
+    ["Manufacturing & CAD",["G-code","AutoCAD","ProNest","Mastercam","Onshape"]],
+    ["Engineering analysis",["SPICE","Circuit simulation","Signal processing","Numerical methods","Testing"]]
+  ];
+  groups.forEach(([name,tags])=>$("#skill-groups").append(h("section",{class:"skill-group"},h("h3",{},name),h("p",{},tags.join(" · ")))));
   const selected=[
-    ["cnc-tool-wear",[["800 Hz","Sampling rate"],["512 samples","Per window"],["ESP32","On-device processing"]]],
+    ["modular-box-fan",[["164 × 164","Face (mm)"],["8","Mounting magnets"],["5 mm","Maximum grille opening"]]],
     ["mini-spice",[["112","Test cases"],["3","Analysis modes"],["WASM","Browser target"]]],
-    ["modular-box-fan",[["164 × 164","Face (mm)"],["8","Mounting magnets"],["Onshape","CAD assembly"]]],
+    ["cnc-tool-wear",[["800 Hz","Sampling rate"],["512 samples","Per window"],["ESP32","On-device processing"]]],
     ["led-matrix",[["27","Addressable LEDs"],["3 × 3 × 3","Cube geometry"],["12","Multiplexed GPIO pins"]]]
   ];
   for(const [slug,stats] of selected){
@@ -12,7 +19,7 @@
     if(!p) continue;
     const fig=p.figures?.find(f=>f.type==="image"&&f.src);
     const art=h("div",{class:"featured-art "+(fig?"real-image":"diagram")});
-    if(fig)art.append(h("img",{src:p.cover||fig.src,alt:fig.caption||p.title,loading:"lazy",decoding:"async"}));
+    if(fig)art.append(h("img",{src:p.slug==="modular-box-fan"?"img/boxfan-28.png":p.cover||fig.src,alt:p.slug==="modular-box-fan"?"Exploded CAD assembly of the box fan":fig.caption||p.title,loading:"lazy",decoding:"async"}));
     else {
       const drawing=h("div",{class:"feature-drawing","aria-hidden":"true"});
       if(slug==="mini-spice"){
@@ -26,12 +33,13 @@
       h("div",{class:"featured-copy"},
         h("div",{class:"feature-meta"},p.type==="hardware"?"Hardware":"Software"," · ",p.status||"Project"),
         h("h3",{},h("a",{href},p.title)),
-        h("p",{},p.tagline),
+        h("p",{},p.summary||p.tagline),
         h("dl",{class:"feature-stats"},stats.map(([v,l])=>h("div",{},h("dt",{},v),h("dd",{},l)))),
         h("div",{class:"project-tags"},(p.tags||[]).slice(0,4).map(t=>h("span",{},t))),
         h("div",{class:"feature-links"},h("a",{href,class:"feature-read"},"Read case study →"),p.links?.[0]?h("a",{href:p.links[0].href},p.links[0].label+" ↗"):null)
       )
     );
+    card.addEventListener("click",e=>{if(!e.target.closest("a")&&!getSelection()?.toString())location.href=href});
     $("#featured-work").append(card);
   }
 })();

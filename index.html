@@ -12,14 +12,13 @@
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="motifs.css">
   <link rel="stylesheet" href="precision.css?v=20261226.6">
-  <link rel="stylesheet" href="portfolio.css?v=1">
-  <script src="theme.js?v=1"></script>
+  <link rel="stylesheet" href="portfolio.css?v=2">
 </head>
 <body class="portfolio">
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="topbar" id="topbar">
-    <a class="brand" href="#top" aria-label="Arya Ananda, home"><span class="mark">AA</span><span class="brand-name">Arya Ananda</span></a>
+    <a class="brand" href="#top" aria-label="Arya Ananda, home"><span class="brand-name">Arya Ananda</span></a>
     <nav class="rail-nav" id="rail-nav" aria-label="Sections">
       <a href="#projects" data-s="projects">Work</a>
       <a href="#log" data-s="log">Experience</a>
@@ -29,7 +28,6 @@
     </nav>
     <div class="bar-right">
       <button class="search" id="open-palette" type="button" aria-label="Search projects and sections"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Search projects</span><kbd>Ctrl K</kbd></button>
-      <button id="theme-toggle" class="theme-button" type="button" aria-label="Switch color theme"></button>
       <a class="bar-cta" href="board.html?explore"><span class="e3-label">Workbench ↗</span></a>
     </div>
   </header>
@@ -37,46 +35,44 @@
   <main id="main">
     <section class="intro" id="top" aria-labelledby="hero-name">
       <div class="intro-copy">
-        <p class="intro-kicker">Electrical Engineering + AI Systems</p>
-        <h1 id="hero-name">Arya Ananda<span>.</span></h1>
+        <h1 id="hero-name">Arya Ananda</h1>
         <p class="intro-lead">I build electronics, program CNC machines and write software to solve engineering problems.</p>
         <p class="intro-school" id="lede"></p>
         <div class="intro-actions">
-          <a class="btn primary" href="#projects">Explore my work ↓</a>
+          <a class="btn primary" href="mailto:aryaanandawork@gmail.com">Email me</a>
           <button class="btn" id="copy-email">Copy email</button>
-          <a class="textlink" id="gh" href="https://github.com/AryaA94">GitHub ↗</a>
-          <a class="textlink" id="li" href="#contact">LinkedIn ↗</a>
+          <a class="btn" id="gh" href="https://github.com/AryaA94">GitHub ↗</a>
+          <a class="btn" id="li" href="#contact">LinkedIn ↗</a>
         </div>
       </div>
       <aside class="intro-facts" aria-label="At a glance">
-        <img src="img/arya.png" alt="Arya Ananda" width="66" height="66">
         <dl>
           <div><dt>Availability</dt><dd class="available"><span class="dot"></span><span id="status">Seeking Summer 2027 co-op</span></dd></div>
-          <div><dt>Education</dt><dd>Western University</dd></div>
+          <div><dt>Experience</dt><dd>CNC programming co-op</dd></div><div><dt>School</dt><dd>Western University</dd></div>
           <div><dt>Focus</dt><dd>Embedded systems · Manufacturing · Software</dd></div>
-          <div><dt>Based in</dt><dd>London &amp; GTA, Ontario</dd></div>
+          
         </dl>
       </aside>
     </section>
     <div class="affiliations"><span>Experience across</span><strong>CNC manufacturing</strong><i></i><strong>Western Formula Racing</strong><i></i><strong>Western Baja Racing</strong></div>
-    <a class="workshop-banner" href="board.html?explore">
-      <div class="workshop-art" aria-hidden="true"><svg viewBox="0 0 360 112"><defs><linearGradient id="boardmetal" x2="0" y2="1"><stop stop-color="#90869d"/><stop offset="1" stop-color="#50485e"/></linearGradient></defs><g transform="translate(12 -8) rotate(-12 180 60)"><rect x="0" y="15" width="345" height="118" rx="8" fill="url(#boardmetal)"/><rect x="9" y="22" width="327" height="103" rx="4" fill="#352060" stroke="#aa91eb"/><g fill="none" stroke="#d5a375" stroke-width="1.2"><path d="M22 33H75L90 50H150L167 33H311M20 47H62L83 65H145L174 92H311M28 104H80L98 87H133L155 109H316M32 59H49L81 88M200 58H270L290 75H315"/></g><g fill="#19161f" stroke="#8a8196"><rect x="67" y="46" width="65" height="33" rx="3"/><rect x="187" y="37" width="51" height="47" rx="2"/><rect x="267" y="79" width="46" height="25" rx="2"/></g><g fill="#dac4ff"><circle cx="99" cy="61" r="4"/><circle cx="214" cy="57" r="4"/><circle cx="292" cy="90" r="4"/></g><g fill="none" stroke="#dab282"><circle cx="19" cy="32" r="4"/><circle cx="326" cy="32" r="4"/><circle cx="19" cy="115" r="4"/></g></g></svg></div>
-      <div class="workshop-copy"><span class="intro-kicker">Interactive experience</span><h2>Step inside my workbench</h2><p>Machine a tray, assemble the circuit boards and explore my projects in 3D.</p></div><span class="workshop-arrow" aria-hidden="true">↗</span>
-    </a>
     <section class="selected block" id="projects" aria-labelledby="selected-title">
-      <header class="block-head"><h2 id="selected-title">Selected work</h2><p class="sub">Four projects across electronics, software and mechanical design.</p></header>
+      <header class="block-head"><h2 id="selected-title">Selected work</h2><p class="sub">Hardware and software projects I’ve designed and built. Open a project for the full write-up.</p></header>
       <div id="featured-work"></div>
       <a class="all-link" href="#archive">Browse all 21 projects ↘</a>
     </section>
     <section class="block" id="log" aria-labelledby="h-log">
-      <header class="block-head"><h2 id="h-log">Experience &amp; skills</h2><p class="sub">Education, co-op experience and design teams. Select a skill to explore related projects.</p></header>
-      <div class="log-grid">
-        <ol class="gitlog" id="gitlog"></ol>
+      <header class="block-head"><h2 id="h-log">Experience</h2><p class="sub">Co-op experience, engineering teams and education.</p></header>
+      <ol class="gitlog" id="gitlog"></ol>
+    </section>
+    <section class="block" id="skills" aria-labelledby="h-skills">
+      <header class="block-head"><h2 id="h-skills">Technical skills</h2></header>
+      <div id="skill-groups" class="skill-groups"></div>
+      <details class="skill-detail"><summary>Explore tools by project</summary>
         <div class="bom card">
           <div class="bom-head mono"><span>Technical skills</span><button type="button" id="bom-more" class="textlink">Show all</button></div>
           <table><thead class="mono"><tr><th>Ref</th><th>Tool</th><th>Used in</th></tr></thead><tbody id="bom"></tbody></table>
         </div>
-      </div>
+      </details>
     </section>
 
     <section class="block" id="archive" aria-labelledby="h-projects">
@@ -217,7 +213,7 @@
     </section>
 
     <section class="block" id="contact" aria-labelledby="h-contact">
-      <header class="block-head"><h2 id="h-contact">Let’s connect</h2><p class="sub">I’m looking for a Summer 2027 co-op and would love to hear about hardware, software and manufacturing opportunities.</p></header>
+      <header class="block-head"><h2 id="h-contact">Let’s connect</h2><p class="sub">Available for Summer 2027 co-op opportunities in hardware, software and manufacturing.</p></header>
       <div class="contact card">
         <p class="email mono" id="email"></p>
         <div class="row wrap" id="contact-actions"></div>
@@ -241,11 +237,11 @@
   <noscript><p class="noscript">This page needs JavaScript. The code is at <a href="https://github.com/AryaA94">github.com/AryaA94</a>.</p></noscript>
   <script src="projects.js?v=portfolio1"></script>
   <script src="motifs.js?v=20261226.5"></script>
-  <script src="site.js?v=portfolio1"></script>
+  <script src="site.js?v=portfolio2"></script>
   <script src="lab.js?v=20261226.5"></script>
   <script src="probe.js?v=20261226.5"></script>
-  <script src="fx.js?v=portfolio1"></script>
+  <script src="fx.js?v=portfolio2"></script>
   <script src="fx2.js?v=20261226.1"></script>
-<script src="portfolio.js?v=1"></script>
+<script src="portfolio.js?v=2"></script>
 </body>
 </html>

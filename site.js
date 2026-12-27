@@ -38,7 +38,7 @@
   AA.cssVar = cssVar;
 
   /* ---------- text from profile ---------- */
-  $("#lede").textContent = "Second-year Electrical Engineering student at Western University."
+  $("#lede").textContent = "Second-year Electrical Engineering (AI Systems) at Western University."
   const now = (F.about && F.about.now) || [];
   $("#status").textContent = (now.find((t) => /open to|seeking/i.test(t)) || "").replace(/^./, (m) => m.toUpperCase());
   const lk = (n) => ((F.links || []).find((l) => l.label === n) || {}).href;
@@ -121,7 +121,7 @@
     $("#project-empty").hidden = n !== 0;
     grid.dispatchEvent(new Event("filtered"));
     more.hidden = filter !== "selected";
-    $("#h-projects").textContent = filter === "selected" ? "Selected work" : "Project archive";
+    $("#h-projects").textContent = "Project archive";
   }
   const more = h("button", { type: "button", class: "btn more-btn" }, "Explore all " + P.length + " projects →");
   $("#project-empty").after(more);
