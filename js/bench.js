@@ -161,7 +161,7 @@ export function buildBench(o) {
   const backZ = -S.y[1], frontZ = -S.y[0], zc = (backZ + frontZ) / 2;
   const M = {
     steel: new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 1, roughness: 0.35 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x2b2e33, metalness: 0.5, roughness: 0.5 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x2b2e33, metalness: 0.12, roughness: 0.75 }),
     black: new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.6 }),
     vise: new THREE.MeshStandardMaterial({ color: 0x3a4a5c, metalness: 0.35, roughness: 0.5 }),
     alu: new THREE.MeshStandardMaterial({ color: 0xb9bdc3, metalness: 1, roughness: 0.4 }),
@@ -179,7 +179,7 @@ export function buildBench(o) {
   RSEG = o.lite ? 2 : 3;
   const woodMap = woodTexture(!o.lite);
   woodMap.anisotropy = o.lite ? 4 : 8;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(1600, 40, 1000), new THREE.MeshStandardMaterial({ map: woodMap, roughness: 0.62, roughnessMap: woodMap, bumpMap: woodMap, bumpScale: 0.6 }));
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1600, 40, 1000), new THREE.MeshStandardMaterial({ map: woodMap, roughness: .86, roughnessMap: woodMap, bumpMap: o.lite?null:woodMap, bumpScale: .17 }));
   top.position.set(0, Y - 20, zc);
   top.receiveShadow = true;
   g.add(top);
@@ -195,6 +195,7 @@ export function buildBench(o) {
   // --- a desk lamp: a warm pool of light on the plate
   let lamp = null;
   {
+    const lens=new THREE.SphereGeometry(3,12,8);
     const lm = new THREE.MeshStandardMaterial({ color: 0x2a2c31, metalness: 0.6, roughness: 0.35 });
     const L = new THREE.Group();
     L.add(cyl(40, 10, lm));
@@ -212,15 +213,7 @@ export function buildBench(o) {
     L.rotation.y = -0.7;
     g.add(L);
     shadow(470, backZ - 40, 140, 140);
-    // no shadow from this light: the key light already casts them, and it keeps it cheap
-    // phones skip the light itself (an extra light costs on every pixel); the bulb still glows
-    if (!o.lite) {
-      lamp = new THREE.SpotLight(0xffc98a, 1.2, 0, 0.7, 0.95, 0);
-      L.updateMatrixWorld(true);
-      bulb.getWorldPosition(lamp.position);
-      lamp.target.position.set(-40, S.z[1], zc - 40);
-      g.add(lamp, lamp.target);
-    }
+
   }
 
   // --- cutting mat on the right
@@ -292,12 +285,10 @@ export function buildBench(o) {
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(160, 100), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
     screen.position.set(-55, 80, 65.3);
     grp.add(screen);
-    for (let k = 0; k < 3; k++) for (let r = 0; r < 2; r++) {
-      const kn = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 8, 20), M.black);
-      kn.rotation.x = Math.PI / 2;
-      kn.position.set(70 + k * 28, 105 - r * 40, 68);
-      grp.add(kn);
-    }
+    const knobs=new THREE.InstancedMesh(new THREE.CylinderGeometry(7,7,8,20),M.black,6);
+    const knobPose=new THREE.Matrix4();
+    for(let i=0;i<6;i++) knobs.setMatrixAt(i,knobPose.makeRotationX(Math.PI/2).setPosition(70+Math.floor(i/2)*28,105-i%2*40,68));
+    grp.add(knobs);
     for (let k = 0; k < 4; k++) grp.add(box(14, 7, 4, M.alu, 70 + k * 20, 28, 66));
     // detail: face plate, knurled knobs with pointer marks, BNC inputs, soft keys, carry handle, feet, screen glass
     grp.add(rbox(296, 140, 4, 6, new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.55, metalness: 0.2 }), 0, 6, 64.2));
@@ -442,10 +433,11 @@ export function buildBench(o) {
   {
     const cube = new THREE.Group();
     cube.add(box(64, 3, 64, new THREE.MeshStandardMaterial({ color: 0xc9a46a, roughness: 0.7 })));
+    const lens=new THREE.SphereGeometry(3,12,8);
     const lm = (i) => new THREE.MeshStandardMaterial({ color: 0xb8d3ff, emissive: 0x3d7bff, emissiveIntensity: 0, roughness: 0.15, transparent: true, opacity: 0.85 });
     for (let l = 0; l < 3; l++) for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
       const mat = lm();
-      const m = new THREE.Mesh(new THREE.SphereGeometry(3, 14, 10), mat);
+      const m = new THREE.Mesh(lens, mat);
       m.position.set((c - 1) * 18, 14 + l * 16, (r - 1) * 18);
       cube.add(m);
       if (o.glow) o.glow(m, mat, 22);
@@ -531,7 +523,7 @@ export function buildBench(o) {
         if (mode === 0) lit = L.l === Math.floor(t * 3) % 3;
         else if (mode === 1) lit = (L.c + L.r + L.l) % 3 === Math.floor(t * 4) % 3;
         else lit = L.l * 9 + L.r * 3 + L.c === Math.floor(t * 9) % 27;
-        L.mat.emissiveIntensity = powered && lit ? 3 : 0;
+        L.mat.emissiveIntensity = powered && lit ? 1.55 + .25*Math.sin(t*2.4) : .035;
       }
     },
   };

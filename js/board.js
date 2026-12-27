@@ -4,14 +4,9 @@
 
 import * as THREE from "./three.module.min.js";
 import { OrbitControls } from "./OrbitControls.js";
-import { EffectComposer } from "./post/EffectComposer.js";
-import { RenderPass } from "./post/RenderPass.js";
-import { UnrealBloomPass } from "./post/UnrealBloomPass.js";
-import { OutputPass } from "./post/OutputPass.js";
-import { ShaderPass } from "./post/ShaderPass.js";
 import { RoomEnvironment } from "./RoomEnvironment.js";
 import { setLite, toonMat } from "./toon.js?v=20261226.6";
-import { buildBench } from "./bench.js";
+import { buildBench } from "./bench.js?v=studio1";
 import { initMascot } from "./mascot.js";
 import { GCODE as CHECKED_GCODE, CHECK } from "./intro-gcode.js";
 import { TOOLS, POCKET_DEPTH, MAIN_POCKET, EXP_BOARD, plan, layout, program } from "./fixture.js";
@@ -31,6 +26,9 @@ const STOCK_D = STOCK.y[1] - STOCK.y[0];
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => (/^\s*(javascript|data|vbscript):/i.test(String(u || "")) ? "#" : String(u || "#"));
+const embedded = window.parent !== window && new URLSearchParams(location.search).has("hero");
+document.body.classList.toggle("embedded", embedded);
+const notifyHome = data => { if(embedded) parent.postMessage(data,location.origin); };
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const small = matchMedia("(max-width: 760px)").matches;
 const lite = small || matchMedia("(pointer: coarse)").matches;
@@ -75,17 +73,17 @@ renderer.setPixelRatio(dpr);
 renderer.shadowMap.enabled = tier < 1;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.type = lite ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // shadows only redraw on demand
+renderer.shadowMap.type = THREE.PCFSoftShadowMap; // shadows only redraw on demand
 // shadows only move when something casting them moves, so they are redrawn on
 // demand (markShadows) instead of every frame
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 const markShadows = () => { renderer.shadowMap.needsUpdate = true; };
 
-const BG = 0x131115;
+const BG = 0x0c0b11;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(BG);
-scene.fog = new THREE.Fog(BG, 750, 1900);
+scene.fog = new THREE.Fog(BG, 650, 1650);
 const pmrem = new THREE.PMREMGenerator(renderer);
 const room = new RoomEnvironment();
 const environmentTarget = pmrem.fromScene(room, 0.04);
@@ -97,25 +95,23 @@ const BENCH_Y = -62; // bench top, under the vise
 
 const camera = new THREE.PerspectiveCamera(30, 1, 5, 5000);
 const controls = new OrbitControls(camera, canvas);
+if(embedded) controls.enableZoom=false;
 Object.assign(controls, {
   enableDamping: true, dampingFactor: 0.08, enablePan: false, rotateSpeed: 0.6, zoomSpeed: 0.8,
   minDistance: 110, maxDistance: 900, minPolarAngle: 0.12, maxPolarAngle: 1.22,
 });
 
-scene.add(new THREE.HemisphereLight(0xfff3e4, 0x1b1622, 0.45));
-const rim = new THREE.DirectionalLight(0xa58bff, 0.35);
+scene.add(new THREE.HemisphereLight(0xdadfff, 0x191523, 0.23));
+const rim = new THREE.DirectionalLight(0x9cbfff, 1.17);
 rim.position.set(220, 140, -240);
 scene.add(rim);
-// a warm desk-lamp pool over the board, the way a real bench is lit
-const lampPool = new THREE.SpotLight(0xffc98a, lite ? 0 : 420000, 1400, 0.55, 0.65, 2);
-lampPool.position.set(220, 520, STOCK_ZC - 120); lampPool.target.position.set(0, 0, STOCK_ZC); scene.add(lampPool, lampPool.target);
-const key = new THREE.DirectionalLight(0xfff0dc, 2.3);
+const key = new THREE.DirectionalLight(0xffddba, 2.65);
 key.position.set(-150, 320, 190);
 key.castShadow = true;
 {
   // desktop: shadows across the near bench too; phones: just the plate
-  const half = lite ? Math.max(STOCK.x[1] - STOCK.x[0], STOCK_D) / 2 + 60 : 470;
-  key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); key.shadow.radius = 4;
+  const half = lite ? Math.max(STOCK.x[1] - STOCK.x[0], STOCK_D) / 2 + 60 : 340;
+  key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4;
   Object.assign(key.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 50, far: 1200 });
   key.position.z += STOCK_ZC;
   key.target.position.set(0, 0, STOCK_ZC);
@@ -125,79 +121,11 @@ key.shadow.bias = -0.0008;
 key.shadow.normalBias = 1.2;
 scene.add(key);
 
-// bloom on the LEDs and screens, tilt-shift depth of field on the bench; desktop only, dropped if frames get slow
-// bloom makes the LEDs, traces and screens glow; skipped on phones
-let composer = null;
-const tiltPasses = [];
-if (!lite && tier === 0 && (FIXED || (saved && saved.v === 3 && saved.tier === 0 && saved.dpr >= 1))) {
-  // the composer's own target needs MSAA, or edges come out jagged
-  const target = new THREE.WebGLRenderTarget(innerWidth * dpr, innerHeight * dpr, { type: THREE.HalfFloatType, samples: 4 });
-  composer = new EffectComposer(renderer, target);
-  composer.addPass(new RenderPass(scene, camera));
-  // Sample the live depth attachment before bloom. Only the full desktop
-  // tier allocates these textures. The composer owns their lifetime.
-  for (const rt of [composer.renderTarget1,composer.renderTarget2]) {
-    rt.depthTexture = new THREE.DepthTexture(rt.width,rt.height,THREE.UnsignedIntType);
-  }
-  const shade = new ShaderPass({
-    uniforms:{tDiffuse:{value:null},depthMap:{value:null},pixel:{value:new THREE.Vector2()},lightUV:{value:new THREE.Vector3()}},
-    vertexShader:`varying vec2 uv0;
-      void main(){uv0=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 uv0;
-      uniform sampler2D tDiffuse,depthMap;
-      uniform vec2 pixel;
-      uniform vec3 lightUV;
-      float depthAt(vec2 u){return 25000.0/(5000.0-texture2D(depthMap,u).x*4995.0);}
-      void main(){
-        vec4 color=texture2D(tDiffuse,uv0);
-        float z=depthAt(uv0), ao=0.;
-        for(int i=0;i<8;i++){
-          float a=float(i)*2.39996;
-          vec2 offset=vec2(cos(a),sin(a))*pixel*(3.+float(i));
-          float dz=z-depthAt(uv0+offset);
-          ao+=smoothstep(.8,5.,dz)*(1.-smoothstep(9.,38.,dz));
-        }
-        vec2 d=(uv0-lightUV.xy)*vec2(pixel.y/pixel.x,1.);
-        float glow=exp(-12.*length(d))*lightUV.z;
-        gl_FragColor=vec4(color.rgb*(1.-.035*ao)+vec3(.12,.067,.032)*glow,color.a);
-      }`
-  });
-  const renderShade=shade.render.bind(shade);
-  shade.render=(renderer,write,read,...args)=>{
-    shade.uniforms.depthMap.value=read.depthTexture;
-    shade.uniforms.pixel.value.set(1/read.width,1/read.height);
-    const uv=shade.uniforms.lightUV.value.copy(lampPool.position).project(camera);
-    uv.set(.5+.5*uv.x,.5+.5*uv.y,Math.abs(uv.z)<1?1:0);
-    renderShade(renderer,write,read,...args);
-  };
-  composer.addPass(shade);
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.28, 0.4, 0.96));
-  // tilt-shift: a soft blur toward the top and bottom of the frame, so the
-  // bench reads like a miniature and the eye goes to the board
-  for (const dir of [[1, 0], [0, 1]]) {
-    const pass = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, delta: { value: new THREE.Vector2() }, dir: { value: new THREE.Vector2(...dir) }, focus: { value: 0.53 }, band: { value: 0.27 } },
-      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 delta; uniform vec2 dir; uniform float focus; uniform float band; varying vec2 vUv;
-        void main(){
-          float k = smoothstep(band, band + 0.32, abs(vUv.y - focus));
-          vec2 st = dir * delta * 2.4 * k;
-          vec4 c = texture2D(tDiffuse, vUv) * 0.2270270;
-          c += (texture2D(tDiffuse, vUv + st * 1.3846) + texture2D(tDiffuse, vUv - st * 1.3846)) * 0.3162162;
-          c += (texture2D(tDiffuse, vUv + st * 3.2308) + texture2D(tDiffuse, vUv - st * 3.2308)) * 0.0702703;
-          gl_FragColor = c;
-        }`,
-    });
-    tiltPasses.push(pass);
-    composer.addPass(pass);
-  }
-  composer.addPass(new OutputPass());
-}
 
 
 
 /* camera framing: the view direction stays fixed, the distance fits the width */
-const OVERVIEW_DIR = new THREE.Vector3(0, 0.74, 0.67).normalize();
+const OVERVIEW_DIR = new THREE.Vector3(0.29, 0.72, 0.72).normalize();
 const INTRO_DIR = new THREE.Vector3(-0.18, 0.6, 0.78).normalize();
 function fitDistance(width, height) {
   const vfov = THREE.MathUtils.degToRad(camera.fov);
@@ -244,7 +172,6 @@ function resize() {
   dpr = clamp(dpr, MIN_DPR, MAX_DPR);
   if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
   renderer.setSize(w, h, false);
-  if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); for (const ps of tiltPasses) ps.uniforms.delta.value.set(1 / w, 1 / h); }
   camera.aspect = w / h;
   syncBanner();
   applyViewOffset();
@@ -297,7 +224,24 @@ hmGeo.setAttribute("normal", nrmAttr);
 hmGeo.setAttribute("color", colAttr);
 hmGeo.setIndex(new THREE.BufferAttribute(hmIdx, 1));
 hmGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 200);
-const aluMat = toonMat({ vertexColors: true, metalness: 1, roughness: 0.42 });
+// Stock vertices move in height only. The brushed finish stays registered to XY.
+const stockUV = new Float32Array(NX*NZ*2);
+for(let i=0;i<NX*NZ;i++){
+  stockUV[i*2]=(i%NX)/(NX-1);
+  stockUV[i*2+1]=Math.floor(i/NX)/(NZ-1);
+}
+hmGeo.setAttribute("uv",new THREE.BufferAttribute(stockUV,2));
+const grain=document.createElement("canvas");
+grain.width=512; grain.height=512;
+const brush=grain.getContext("2d");
+brush.fillStyle="#dedede"; brush.fillRect(0,0,512,512);
+for(let i=0;i<4800;i++){
+  brush.fillStyle=i%2?"#ffffff27":"#55555512";
+  brush.fillRect(Math.random()*640-128,Math.floor(Math.random()*512),12+Math.random()*120,1);
+}
+const brushed=new THREE.CanvasTexture(grain);
+brushed.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+const aluMat = toonMat({ vertexColors:true, metalness:.85, roughness:.35, roughnessMap:brushed, bumpMap:lite?null:brushed, bumpScale:.025 });
 const stockTop = new THREE.Mesh(hmGeo, aluMat);
 stockTop.receiveShadow = true;
 scene.add(stockTop);
@@ -633,8 +577,8 @@ const P = (bx, by, y = BT) => new THREE.Vector3(bx, y, -by);
 
 const M = {
   plastic: toonMat({ color: 0x17171a, roughness: 0.55, metalness: 0 }),
-  tin: toonMat({ color: 0xd2d4d8, roughness: 0.3, metalness: 1 }),
-  gold: toonMat({ color: 0xe0b45c, roughness: 0.3, metalness: 1 }),
+  tin: toonMat({ color: 0xd2d4d8, roughness: 0.2, metalness: 0.9 }),
+  gold: toonMat({ color: 0xe0b45c, roughness: 0.2, metalness: 0.9 }),
   can: toonMat({ color: 0xc9ccd2, roughness: 0.22, metalness: 1 }),
   substrate: toonMat({ color: 0x23272d, roughness: 0.6 }),
   bga: toonMat({ color: 0x2e3b2f, roughness: 0.6 }),
@@ -1196,7 +1140,7 @@ function boardMesh(tex, w, h) {
   const geo = new THREE.ExtrudeGeometry(shape, { depth: BT, bevelEnabled: false, curveSegments: 6 });
   geo.rotateX(-Math.PI / 2);
   const mat = lite
-    ? toonMat({ map: tex, roughness: 0.38, metalness: 0.05 })
+    ? toonMat({ map: tex, roughness: 0.35, metalness: 0.05 })
     : toonMat({ map: tex, roughness: 0.42, metalness: 0.05, clearcoat: 0.7, clearcoatRoughness: 0.25 });
   boardMats.push(mat);
   const m = new THREE.Mesh(geo, [mat, boardEdgeMat]);
@@ -1395,6 +1339,7 @@ const body = document.body;
 
 function setPhase(p) {
   state.phase = p;
+  notifyHome({phase:p});
   body.classList.remove("phase-loading");
   body.classList.toggle("phase-intro", p === "intro");
   body.classList.toggle("phase-board", p !== "intro");
@@ -1545,8 +1490,8 @@ function completeAssembly(immediate = false) {
     camera.position.copy(pose.pos); controls.target.copy(pose.target); controls.update();
   } else flyTo(overviewPose(), 1.4);
   mascot.react();
-  mascot.say("Tap a tag to open a project!", 6000);
-  state.autoPower = setTimeout(() => { if (!state.powered) powerOn(); }, reduced ? 400 : 6000);
+  mascot.say("Tap a dot to open a project!", 6000);
+  state.autoPower = setTimeout(() => { if (!state.powered) powerOn(); }, embedded ? 150 : reduced ? 400 : 6000);
   setTimeout(() => { if (!state.powered) $("#power-hint").classList.add("on"); }, reduced ? 200 : 1400);
   setTimeout(showHint, reduced ? 300 : 1600);
   if (pendingRoute) { const r = pendingRoute; pendingRoute = null; setTimeout(() => { powerOn(); route(r); }, 400); }
@@ -1633,6 +1578,7 @@ function setHover(part, fromLegend = false) {
   }
 }
 function activate(part) {
+  if(embedded && part.type!=="power"){notifyHome({open:part.key});return;}
   poke(part, part.type === "power" ? 2.5 : -5);
   mascot.react();
   if (part.type === "power") { state.powered ? powerOff() : powerOn(); setHover(null); return; }
@@ -1843,8 +1789,8 @@ const tagItems = [...projectParts, aboutPart, contactPart].map((part) => {
   const name = part.type === "about" ? "About me" : part.type === "contact" ? "Contact" : part.project.title;
   const short = small && name.length > 14 ? name.slice(0, 13) + "…" : name;
   b.className = "tag mono" + (part.project ? "" : " me");
-  b.innerHTML = `<i></i>${esc(short)}`;
-  b.title = name;
+  b.innerHTML = `<i></i><span>${esc(name)}</span>`;
+  b.setAttribute("aria-label",name);
   b.addEventListener("click", () => activate(part));
   b.addEventListener("mouseenter", () => setHover(part, true));
   b.addEventListener("mouseleave", () => setHover(null));
@@ -1855,6 +1801,7 @@ const tagItems = [...projectParts, aboutPart, contactPart].map((part) => {
   tagsEl.appendChild(anchor);
   return { part, el: anchor, btn: b };
 });
+let focused=null;
 const tagPos = new THREE.Vector3();
 function updateTags() {
   const show = state.phase === "board" && panel.hidden && !aboutOpen && state.view !== "schematic";
@@ -1868,23 +1815,8 @@ function updateTags() {
     tagPos.project(camera);
     t.sx = (tagPos.x * 0.5 + 0.5) * innerWidth;
     t.sy = (-tagPos.y * 0.5 + 0.5) * innerHeight;
-    if (!t.w) { t.w = t.btn.offsetWidth; t.h = t.btn.offsetHeight; }
-  }
-  // keep tags from overlapping: lower ones stay put, ones that collide move up,
-  // with a thin line back down to their part
-  const placed = [];
-  for (const t of [...tagItems].sort((a, b) => b.sy - a.sy)) {
-    let y = t.sy;
-    for (let k = 0; k < 8; k++) {
-      const hit = placed.find((r) => t.sx - t.w / 2 - 3 < r.x1 && t.sx + t.w / 2 + 3 > r.x0 && y - t.h - 8 < r.y1 && y - 2 > r.y0);
-      if (!hit) break;
-      y = hit.y0 - 2;
-    }
-    placed.push({ x0: t.sx - t.w / 2, x1: t.sx + t.w / 2, y0: y - t.h - 8, y1: y });
-    const lift = t.sy - y;
-    t.btn.classList.toggle("lifted", lift > 1);
-    if (lift > 1) t.btn.style.setProperty("--lead", `${lift.toFixed(0)}px`);
-    const transform = `translate(${t.sx.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    t.btn.classList.toggle("lit",state.hovered===t.part || focused===t.part);
+    const transform = `translate(${t.sx.toFixed(1)}px, ${t.sy.toFixed(1)}px)`;
     if (t.lastTransform !== transform) { t.el.style.transform = transform; t.lastTransform = transform; }
   }
 }
@@ -2023,10 +1955,6 @@ const perf = { t0: performance.now(), frames: 0, sum: 0, cool: performance.now()
 function saveGfx() { store.set("aa-gfx", JSON.stringify({ v: 3, dpr, tier })); }
 // tier 0: everything. 1: no shadows. 2: no shadows and no outlines.
 function applyTier() {
-  if (tier > 0 && composer) {
-    for (const pass of composer.passes) pass.dispose?.();
-    composer.dispose(); composer = null; tiltPasses.length = 0;
-  }
   const shadows = tier < 1;
   if (renderer.shadowMap.enabled !== shadows) {
     renderer.shadowMap.enabled = shadows;
@@ -2132,7 +2060,7 @@ function tick(now) {
     }
   }
   oled.tick(now);
-  bench.update(now, state.powered);
+  bench.update(reduced ? 0 : now, state.powered);
   for (const g of glows) g.sp.material.opacity = Math.min(1, g.mat.emissiveIntensity / 3) * 0.85;
 
   // hover / lift
@@ -2171,7 +2099,7 @@ function tick(now) {
   updateTags();
   if (window.__gfxFrame) window.__gfxFrame();
   if (state.view !== "schematic") {
-    if (composer) composer.render(); else renderer.render(scene, camera);
+    renderer.render(scene, camera);
   }
 }
 
@@ -2205,10 +2133,28 @@ if (new URLSearchParams(location.search).has("stats")) {
   window.__gfx = () => ({ ...snap, tier, dpr, });
   window.__gfxFrame = () => { snap = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.info.reset(); };
 }
-renderer.setAnimationLoop(tick);
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) renderer.setAnimationLoop(null);
+let onScreen=true;
+function syncRendering(){
+  if (document.hidden || !onScreen) renderer.setAnimationLoop(null);
   else { last = lastRender = performance.now(); perf.t0 = last; perf.frames = 0; perf.sum = 0; perf.cool = last + 1500; renderer.setAnimationLoop(tick); }
+}
+document.addEventListener("visibilitychange",syncRendering);
+syncRendering();
+if(embedded) addEventListener("message",event=>{
+  if(event.origin!==location.origin || event.source!==parent) return;
+  const msg=event.data||{};
+  if(typeof msg.visible==="boolean"){onScreen=msg.visible;syncRendering();}
+  if(msg.action==="replay"){focused=null;$("#replay").click();}
+  if(msg.action==="skip") skip(true);
+  if(msg.action==="focus"){
+    if(state.phase==="intro") skip(true);
+    focused=projectParts.find(p=>p.key===msg.slug)||null;
+    if(!focused){flyTo(overviewPose(),.75);return;}
+    powerOn();
+    const target=focused.group.getWorldPosition(new THREE.Vector3());
+    target.x+=focused.cx||0;
+    flyTo({target,pos:target.clone().addScaledVector(OVERVIEW_DIR,fitDistance(150,110))},.8);
+  }
 });
 
 // the machining plays automatically the first time this browser ever opens the workbench;
@@ -2217,7 +2163,7 @@ document.addEventListener("visibilitychange", () => {
   let seen = false;
   try { seen = localStorage.getItem("aa-3d-seen") === "1"; localStorage.setItem("aa-3d-seen", "1"); } catch (e) {}
   const flags = new URLSearchParams(location.search);
-  const direct = reduced || flags.has("explore") || (!flags.has("intro") && (seen || store.get("aa-machined")));
+  const direct = reduced || (embedded && small) || flags.has("explore") || (!flags.has("intro") && (seen || store.get("aa-machined")));
   if (direct) skip(true);
   else setPhase("intro");
 }

@@ -10,7 +10,19 @@
     const p = projects.find(x=>x.slug===card.dataset.slug);
     card.style.setProperty("--item",p.accent);
   }
-  let active, open = false;
+  let active=projects.find(p=>p.slug==="mini-spice"), open=false;
+  // Illustrative step responses. The Lab is the interactive circuit solver.
+  function responsePlot(art){
+    const paths=Array.from({length:16},(_,i)=>{
+      const d=Array.from({length:241},(_,k)=>{
+        const t=k/240;
+        const y=60-40*Math.exp(-3.7*t)*Math.sin(t*(23+i*.42))*(1-i/19);
+        return (k?"L":"M")+(t*244+8).toFixed(1)+" "+y.toFixed(2);
+      }).join("");
+      return '<path class="sweep-line" fill="none" stroke="'+(i<7?"#92edd0":"#be9cff")+'" opacity="'+(1-i*.035)+'" d="'+d+'"/>';
+    });
+    art.innerHTML='<svg viewBox="0 0 260 120"><path class="m-axis" d="M8 10V110M8 60H252"/>'+paths.join("")+'</svg>';
+  }
   function refresh() {
     const visible = $$(".pcard:not([hidden])").map(c=>projects.find(p=>p.slug===c.dataset.slug));
     stage.hidden = !open || !visible.length;
@@ -30,6 +42,7 @@
       const job = p.type==="experience";
       const drawing = h("div",{class:"ex-art","aria-hidden":"true"});
       if(!job) drawing.innerHTML = window.MOTIFS[p.slug] || "";
+      if(p.slug==="mini-spice") responsePlot(drawing);
       panel.classList.toggle("experience",job);
       const links=(p.links||[]).filter(l=>/^https:\/\//.test(l.href));
       const stats = [...(p.results||[]).map(r=>[r.l,r.v]),...(p.specs||[]).filter(([label,v])=>String(v).length<=34 && label!=="Next"),["Status",p.status],["Role",p.role],["Year",p.year]].filter(a=>a[1]).slice(0,3);

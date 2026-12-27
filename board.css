@@ -317,3 +317,20 @@ body { animation: none; }
 body:not(.phase-loading) .workbench-loading,body.phase-board .workbench-loading,body.phase-intro .workbench-loading { display:none; }
 body.phase-loading:not(.phase-board):not(.phase-intro) .intro-hud,body.phase-loading:not(.phase-board):not(.phase-intro) .dock,body.phase-board .intro-hud,body.phase-intro .dock { visibility:hidden; opacity:0; pointer-events:none; }
 body.phase-loading:not(.phase-board):not(.phase-intro) #scene { visibility:hidden; }
+
+/* The homepage supplies its own navigation and machining controls. */
+.embedded :is(.top,.dock,.intro-hud,.board-hint,.power-hint,.tooltip){display:none!important}
+.embedded #scene {touch-action:pan-y!important}
+.top,.views,.legend button,.replay,.links a:not(.primary),.panel-bar,.tooltip,.tag span{
+ background:rgba(15,13,22,.79);border-color:#ffffff24;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#f5f1fa
+}
+.dock{background:linear-gradient(transparent,#09070fc9)}
+.tags:not(.on){visibility:hidden}
+.tags .tag,.tags .tag:hover,.tags .tag:focus-visible{width:32px;height:32px;padding:0;justify-content:center;translate:0 50%;border:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.tags .tag:after{display:none}
+.tags .tag i{width:7px;height:7px;background:#e4d5ff;box-shadow:0 0 0 4px #af8aff3a,0 0 11px 3px #b695ff}
+.tag span{position:absolute;bottom:34px;left:50%;padding:9px 12px;border:1px solid #ffffff40;border-radius:8px;transform:translate(-50%,5px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .16s,transform .16s}
+.tag:is(:hover,:focus-visible,.lit) span{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.tagpos:has(.lit,:focus-visible,:hover){z-index:2}
+@media(prefers-reduced-transparency:reduce){.top,.views,.legend button,.replay,.links a,.panel-bar,.tooltip,.tag span{background:#15131b;backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){.tag span{transition:none}}

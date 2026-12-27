@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Arya Ananda · Electrical Engineering</title>
   <meta name="description" content="Arya Ananda, Electrical Engineering at Western. Hardware and software projects, plus a lab where you can try some of them.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="motifs.css">
   <link rel="stylesheet" href="precision.css?v=20261226.6">
+  <link rel="stylesheet" href="studio.css?v=1">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -19,7 +20,7 @@
   <header class="topbar" id="topbar">
     <a class="brand" href="#top" aria-label="Arya Ananda, home"><span class="mark">AA</span><span class="brand-name">Arya Ananda</span></a>
     <nav class="rail-nav" id="rail-nav" aria-label="Sections">
-      <a href="#projects" data-s="projects">Work</a>
+      <a href="#projects" data-s="projects">Projects</a>
       <a href="#log" data-s="log">Experience</a>
       <a href="#lab" data-s="lab">Lab</a>
       <a href="#about" data-s="about">About</a>
@@ -35,29 +36,31 @@
     <div class="hero-copy">
       <p class="eyebrow">Electrical Engineering + AI · Western University</p>
       <h1 class="name" id="hero-name">Arya <span class="acc">Ananda</span></h1>
-      <p class="lede" id="lede"></p>
+      <p class="lede" id="lede" hidden></p><p class="craft">I program CNC mills, build circuits and write the software that runs them.</p>
       <p class="open"><span class="dot"></span><span id="status"></span></p>
       <div class="cta">
-        <a class="btn primary" href="#projects">Explore my work <span aria-hidden="true">↓</span></a>
+        <a class="btn primary" href="#projects">Explore projects <span aria-hidden="true">↓</span></a>
         <a class="btn" href="#contact">Get in touch</a>
         <a class="textlink" id="gh" href="#contact">GitHub</a>
         <a class="textlink" id="li" href="#contact">LinkedIn</a>
       </div>
       <p class="hero-location">London · Mississauga · Greater Toronto Area</p>
     </div>
-    <div class="hero-visual">
-      <div class="probe" id="probe" aria-hidden="true">
-        <canvas id="probe-cv"></canvas>
-        <div class="probe-hud mono"><span>Signal probe</span><span id="probe-read">X 000  Y 000</span></div>
-        <p class="pcb-hint mono">Hover to trace · click to pulse</p>
-      </div>
-      <div class="selector" id="modes" role="group" aria-label="PCB interaction"><button type="button" aria-pressed="true">Probe</button><button type="button" aria-pressed="false">Pulse</button><button type="button" aria-pressed="false">Heat</button><button type="button" aria-pressed="false">Scope</button></div>
-      <div class="workbench-invite">
-        <div><strong>Explore the 3D workbench</strong><p>Walk through the board I built, or watch it get machined from real G-code.</p></div>
-        <a class="workbench-link" href="board.html?explore" aria-label="Explore the 3D workbench">Explore ↗</a>
-        <a class="intro-link textlink" href="board.html?intro">Watch the machining intro</a>
+    <div class="studio">
+      <iframe id="bench" title="Interactive CNC machining and PCB assembly" data-src="board.html?hero&amp;speed=4" allow="fullscreen"></iframe>
+      <div class="transport">
+        <button type="button" id="machine">↻ Replay machining</button>
+        <a href="board.html?explore">Full workbench ↗</a>
       </div>
     </div>
+    <div class="tray" aria-label="Featured workbench projects" role="group">
+      <button data-part="cnc-tool-wear">CNC monitor</button>
+      <button data-part="mini-spice">mini-spice</button>
+      <button data-part="led-matrix">LED cube</button>
+      <button data-part="gcode-sim">G-code sim</button>
+      <a href="#projects" id="all-work">All projects ↓</a>
+    </div>
+    <div class="bench-caption"><span id="bench-note" role="status">Select a dot to open a project</span> <a id="case-link" hidden>Read case study ↗</a></div>
   </section>
 
   <main id="main">
@@ -186,6 +189,14 @@
       </div>
     </section>
 
+    <section class="block probe-lab" aria-label="PCB probe"><h2>Signal probe</h2>    <div class="hero-visual">
+      <div class="probe" id="probe" aria-hidden="true">
+        <canvas id="probe-cv"></canvas>
+        <div class="probe-hud mono"><span>Signal probe</span><span id="probe-read">X 000  Y 000</span></div>
+        <p class="pcb-hint mono">Hover to trace · click to pulse</p>
+      </div>
+      <div class="selector" id="modes" role="group" aria-label="PCB interaction"><button type="button" aria-pressed="true">Probe</button><button type="button" aria-pressed="false">Pulse</button><button type="button" aria-pressed="false">Heat</button><button type="button" aria-pressed="false">Scope</button></div>
+    </div></section>
     <section class="block" id="about" aria-labelledby="h-about">
       <header class="block-head"><h2 id="h-about">About me</h2></header>
       <div class="about">
@@ -232,9 +243,10 @@
   <script src="motifs.js?v=20261226.5"></script>
   <script src="site.js?v=20261226.5"></script>
   <script src="lab.js?v=20261226.5"></script>
+  <script src="studio.js?v=1"></script>
   <script src="probe.js?v=20261226.5"></script>
   <script src="fx.js?v=20261223.3"></script>
   <script src="fx2.js?v=20261226.1"></script>
-<script src="exhibit.js?v=20261226.6"></script>
+<script src="exhibit.js?v=studio1"></script>
 </body>
 </html>
