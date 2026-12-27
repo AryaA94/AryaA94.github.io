@@ -16,7 +16,7 @@ const stations=[
 ['Computer','I built a campus guessing game for Western and a circuit simulator that runs in your browser.',[['Play Westerndle ↗','https://westerndle.onrender.com'],['Run mini-spice ↗','https://aryaa94.github.io/mini-spice/'],['Arcadia','project.html?p=arcadia']]],
 ['Racing','Western Formula Racing · Western Baja Racing',[['SWAN mount','project.html?p=wfr-swan-mount'],['Engineering teams','index.html#log']]],
 ['Corkboard','My path from CNC manufacturing to Electrical Engineering and AI Systems at Western.',[['Experience','index.html#log'],['Get in touch','index.html#contact']]],
-['Workbench','Explore the 3D board, run a machining simulation or try the circuit tools.',[['Enter workbench','board.html?explore'],['Play a workshop shift','board.html?explore&play'],['Open Lab','index.html#lab'],['LED cube','project.html?p=led-matrix']]]
+['Workbench','Explore the 3D board, run a machining simulation or try the circuit tools.',[['Enter workbench','board.html?explore'],['Open Lab','index.html#lab'],['LED cube','project.html?p=led-matrix']]]
 ];
 const spots=[[14,19,43,64],[50,23,51,57],[72,14,61,60],[87,14,69,64],[80,38,78,70]];
 const actor=document.querySelector('#actor'),weather=document.querySelector('#weather');
@@ -43,7 +43,7 @@ function limit(a,b){
 }
 function start(){if(!id){last=performance.now();id=requestAnimationFrame(frame)}}
 function frame(t){
- id=0;const dt=Math.min(50,t-last);last=t;
+ id=0;const dt=Math.min(250,t-last);last=t;
  if(modal.open)return;
  const k=c=>+keys.has(c);
  if(keys.size){[tx,ty]=limit(x+(k('d')-k('a'))*2,y+(k('s')-k('w'))*3)}
