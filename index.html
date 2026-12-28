@@ -9,73 +9,84 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="site.css?v=1228">
   <link rel="stylesheet" href="motifs.css">
+  <link rel="stylesheet" href="portfolio-polish.css?v=1">
 </head>
-<body>
+<body class="portfolio">
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="topbar" id="topbar">
     <a class="brand" href="#top" aria-label="Arya Ananda, home"><span class="mark">AA</span><span class="brand-name">Arya Ananda</span></a>
     <nav class="rail-nav" id="rail-nav" aria-label="Sections">
-      <a href="#projects" data-s="projects"><i>01</i>Projects</a>
-      <a href="#lab" data-s="lab"><i>02</i>Lab</a>
-      <a href="#log" data-s="log"><i>03</i>Log</a>
-      <a href="#about" data-s="about"><i>04</i>About</a>
-      <a href="#contact" data-s="contact"><i>05</i>Contact</a>
+      <a href="#projects" data-s="projects">Work</a>
+      <a href="#log" data-s="log">Experience</a>
+      <a href="#lab" data-s="lab">Lab</a>
+      <a href="#archive" data-s="archive">Archive</a>
+      <a href="#contact" data-s="contact">Contact</a>
     </nav>
     <div class="bar-right">
       <button class="search" id="open-palette" type="button" aria-label="Search projects and sections"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Search projects</span><kbd>Ctrl K</kbd></button>
-      <a class="bar-cta" href="pixel-room.html"><span class="e3-tag">Play</span><span class="e3-label">Pixel room</span></a>
+      <a class="bar-cta" href="pixel-room.html"><span class="e3-label">Explore my room ↗</span></a>
     </div>
   </header>
 
-  <section class="hero" id="top">
-    <div class="probe" id="probe" aria-hidden="true">
-      <div class="paint" id="paint"></div>
-      <canvas id="probe-cv"></canvas>
-      <div class="probe-hud mono"><span>PROBE</span><span id="probe-read">X 000  Y 000</span></div>
-    </div>
-    <div class="hero-copy">
-      <p class="eyebrow mono">Electrical Engineering · Western University</p>
-      <h1 class="name"><span>Arya</span> <span class="acc">Ananda</span></h1>
+  <section class="intro" id="top" aria-labelledby="name">
+    <div class="intro-copy">
+      <p class="intro-kicker">Electrical Engineering + AI · Western University</p>
+      <h1 id="name">Arya Ananda<span>.</span></h1>
       <p class="lede" id="lede"></p>
-      <p class="open mono"><span class="dot"></span><span id="status"></span></p>
       <div class="cta">
-        <a class="btn primary" href="#projects">View projects</a>
-        <a class="btn" href="#lab">Open the lab</a>
-        <a class="textlink" href="pixel-room.html">Play pixel room ↗</a>
-        <a class="textlink" id="gh" href="#contact">GitHub</a>
-        <a class="textlink" id="li" href="#contact">LinkedIn</a>
+        <a class="btn primary" href="mailto:aryaanandawork@gmail.com">Email me</a>
+        <a class="btn" id="gh" href="#contact">GitHub ↗</a>
+        <a class="btn" id="li" href="#contact">LinkedIn ↗</a>
       </div>
     </div>
-    <p class="pcb-hint mono">Sweep to probe the copper · click to send a pulse</p>
-    
-    <a class="enter3d" href="board.html">
-      <span class="e3-tag mono">3D</span>
-      <span class="e3-text"><strong>Enter the 3D workbench</strong><small>Watch a plate get machined from my G-code, then explore my projects on the board it holds.</small></span>
-      <span class="e3-go" aria-hidden="true">→</span>
-    </a>
+    <aside class="intro-meta" aria-label="At a glance">
+      <p class="open"><span class="dot"></span><span id="status">Seeking Summer 2027 co-op</span></p>
+      <dl><div><dt>Focus</dt><dd>Embedded systems, manufacturing &amp; software</dd></div>
+      <div><dt>Experience</dt><dd>CNC programming co-op</dd></div>
+      <div><dt>School</dt><dd>Western University</dd></div></dl>
+    </aside>
   </section>
+  <div class="intro-strip"><span>Manufacturing experience</span><span>CNC · CAD/CAM · Reverse engineering</span><a href="#log">Experience →</a></div>
 
   <main id="main">
 
     <section class="block" id="projects" aria-labelledby="h-projects">
       <header class="block-head">
-        <p class="kicker mono">01 · Projects</p>
-        <h2 id="h-projects">Things I've built</h2>
-        <div class="filters" role="group" aria-label="Filter projects" id="filters">
+        
+        <h2 id="h-projects">Selected work</h2><p class="sub">Hardware and software I have designed, built or tested.</p>
+        
+      </header>
+      <div class="featured-list" id="featured-work"></div>
+      <h3 class="minor-head">All active projects</h3>
+      <div class="list-controls"><div class="filters" role="group" aria-label="Filter projects" id="filters">
           <button type="button" data-f="all" aria-pressed="true">All</button>
           <button type="button" data-f="hardware" aria-pressed="false">Hardware</button>
           <button type="button" data-f="software" aria-pressed="false">Software</button>
-        </div>
-      </header>
-      <div class="grid" id="grid"></div>
+        </div><label class="sr-only" for="project-query">Search projects</label><input id="project-query" type="search" placeholder="Search projects…"></div>
+      <p id="project-count" class="count" role="status"></p>
+      <div class="project-list" id="grid"></div>
     </section>
+
+
+
+    <section class="block" id="log" aria-labelledby="h-log">
+      <header class="block-head"><h2 id="h-log">Experience</h2><p class="sub">Manufacturing, design teams and engineering education.</p></header>
+      <div class="log-grid">
+        <ol class="gitlog" id="gitlog"></ol>
+        <div class="bom card">
+          <h3>Technical skills</h3><div class="skills-grid" id="skills"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="building"><header class="block-head"><h2>Currently building</h2><p class="sub">Work in progress.</p></header><div id="current-work" class="current-work"></div></section>
 
     <section class="block" id="lab" aria-labelledby="h-lab">
       <header class="block-head">
-        <p class="kicker mono">02 · Lab</p>
+        
         <h2 id="h-lab">Try it yourself</h2>
         <p class="sub">Small working tools in the spirit of my projects. They run in your browser.</p>
       </header>
@@ -168,19 +179,12 @@
       </div>
     </section>
 
-    <section class="block" id="log" aria-labelledby="h-log">
-      <header class="block-head"><p class="kicker mono">03 · Log</p><h2 id="h-log">Background and stack</h2><p class="sub">Where I've studied and worked, and every tool I've used on the projects above. Tap a tool to filter the projects.</p></header>
-      <div class="log-grid">
-        <ol class="gitlog" id="gitlog"></ol>
-        <div class="bom card">
-          <div class="bom-head mono"><span>Bill of materials</span><button type="button" id="bom-more" class="textlink">Show all</button></div>
-          <table><thead class="mono"><tr><th>Ref</th><th>Tool</th><th>Used in</th></tr></thead><tbody id="bom"></tbody></table>
-        </div>
-      </div>
+    <section class="block" id="archive" aria-labelledby="h-archive">
+      <header class="block-head"><h2 id="h-archive">Archived projects</h2><p class="sub">Earlier work kept for reference.</p></header>
+      <details class="archive-box" id="archive-details"><summary id="archive-title">Archived projects</summary><div id="archive-list" class="project-list"></div></details>
     </section>
-
     <section class="block" id="about" aria-labelledby="h-about">
-      <header class="block-head"><p class="kicker mono">04 · About</p><h2 id="h-about">A bit about me</h2></header>
+      <header class="block-head"><h2 id="h-about">A bit about me</h2></header>
       <div class="about">
         <div class="about-main">
           <p class="about-lead" id="about-lead"></p>
@@ -188,24 +192,24 @@
         </div>
         <aside class="sheetcard card" aria-label="Datasheet">
           <figure class="portrait" id="portrait"></figure>
-          <div class="sc-head mono"><span>Datasheet</span><span>Rev 2026</span></div>
+          
           <dl class="sc-rows" id="sc-rows"></dl>
         </aside>
-        <div class="running card">
-          <h3 class="mono"><span class="dot"></span>Now running</h3>
-          <ul id="now-list"></ul>
         </div>
-      </div>
     </section>
 
     <section class="block" id="contact" aria-labelledby="h-contact">
-      <header class="block-head"><p class="kicker mono">05 · Contact</p><h2 id="h-contact">Say hello</h2><p class="sub">If you are hiring for a co-op or internship, have a project that needs hardware and code, or just want to compare notes on CNC machines and circuits, send me a note. I read everything, and I would love to hear what you are building.</p></header>
+      <header class="block-head"><h2 id="h-contact">Say hello</h2><p class="sub">If you are hiring for a co-op or internship, have a project that needs hardware and code, or just want to compare notes on CNC machines and circuits, send me a note. I read everything, and I would love to hear what you are building.</p></header>
       <div class="contact card">
         <p class="email mono" id="email"></p>
         <div class="row wrap" id="contact-actions"></div>
       </div>
     </section>
 
+    <section class="block explore-panel" aria-labelledby="h-explore"><header class="block-head"><h2 id="h-explore">Away from the desk</h2></header>
+      <div class="explore-links"><a class="explore-card" href="pixel-room.html?v=1228"><div class="explore-thumb room-thumb"><img src="img/room-art.webp" alt="Pixel art bedroom at dusk" loading="lazy"></div><div><h3>Explore my room</h3><p>A little world with games, electronics and sound.</p><span>Play →</span></div></a>
+      <a class="explore-card" href="board.html?explore"><div class="workbench-thumb"><span class="bench-chip">AA</span><span class="bench-pads"></span></div><div><h3>3D workbench</h3><p>Watch a plate get machined and explore the projects it holds.</p><span>Enter the workshop →</span></div></a></div>
+    </section>
     <footer class="foot mono"><span>© 2026 Arya Ananda</span><span>London, Ontario</span></footer>
   </main>
 
@@ -221,15 +225,11 @@
   <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
 
   <noscript><p class="noscript">This page needs JavaScript. The code is at <a href="https://github.com/AryaA94">github.com/AryaA94</a>.</p></noscript>
-  <script src="lenis.min.js"></script>
-  <script src="projects.js"></script>
+  <script src="projects.js?v=1228"></script>
+  <script src="archive.js?v=1"></script>
   <script src="motifs.js"></script>
-  <script src="site.js"></script>
+  <script src="site.js?v=1228"></script>
   <script src="lab.js"></script>
-  <script src="probe.js"></script>
-  <script src="fx.js"></script>
-  <script src="fx2.js"></script>
-  <script type="module" src="hero-fx.js"></script>
-  <script type="module" src="portrait-fx.js"></script>
 </body>
 </html>
+

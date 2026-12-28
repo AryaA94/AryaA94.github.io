@@ -6,7 +6,7 @@ window.PROFILE = {
   "role": "Electrical Engineering, AI Systems option · Western University",
   "location": "London, Ontario",
   "mascot": "",
-  "intro": "Electrical engineering student at Western. I build hardware that senses things and software that makes sense of it. This is everything I've made so far.",
+  "intro": "I build electronics, write embedded software and turn manufacturing experience into practical engineering tools.",
   "nowRunning": [
     {
       "label": "CNC tool-wear monitor",
@@ -38,9 +38,9 @@ window.PROFILE = {
     },
     {
       "title": "CNC programming co-op",
-      "org": "[Company name]",
-      "dates": "[Dates]",
-      "body": "Wrote G-code for CNC mills every day. That turned into gcode-sim, and then the CNC tool-wear monitor."
+      "org": "CNC manufacturing",
+      "dates": "Four-month co-op",
+      "body": "Worked with CNC programming, ProNest nesting, AutoCAD drawings and reverse engineering. Learned Mastercam and assisted with smaller programming tasks. The experience inspired my G-code simulator and tool-wear monitor."
     },
     {
       "title": "Open to roles",
@@ -52,13 +52,13 @@ window.PROFILE = {
   "about": {
     "lead": "Hey, I'm Arya. I study <em>Electrical Engineering</em> at Western, and I can't leave a machine alone until I know how it works.",
     "paragraphs": [
-      "On co-op I wrote G-code for CNC mills every day. That turned into gcode-sim, then a sensor that listens to a mill to tell when its tool is wearing out. Most of my projects start like that: I use something, get curious about what's going on inside, and end up building my own version.",
+      "My machining co-op introduced me to CNC programming, nesting, CAD and reverse engineering. It led to gcode-sim and an embedded sensor to monitor tool wear. Most of my projects start like that: I use something, get curious about what's going on inside, and end up building my own version.",
       "I like work that sits right between hardware and code: wiring up a microcontroller, then writing the firmware, the simulator and the dashboard around it."
     ],
     "now": [
       "Studying Electrical Engineering at Western",
       "Training an on-device model for the tool-wear monitor",
-      "Open to co-op and internship roles"
+      "Seeking Summer 2027 co-op (May–August)"
     ]
   },
   "email": "aryaanandawork@gmail.com",
@@ -1687,3 +1687,4 @@ window.PROJECTS = [
     "onBoard": false
   }
 ];
+
