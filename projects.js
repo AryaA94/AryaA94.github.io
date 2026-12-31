@@ -6,7 +6,7 @@ window.PROFILE = {
   "role": "Electrical Engineering, AI Systems option · Western University",
   "location": "London, Ontario",
   "mascot": "",
-  "intro": "I build electronics, write embedded software and turn manufacturing experience into practical engineering tools.",
+  "intro": "Electrical engineering student at Western. I build hardware that senses things and software that makes sense of it. This is everything I've made so far.",
   "nowRunning": [
     {
       "label": "CNC tool-wear monitor",
@@ -38,9 +38,9 @@ window.PROFILE = {
     },
     {
       "title": "CNC programming co-op",
-      "org": "CNC manufacturing",
-      "dates": "Four-month co-op",
-      "body": "Worked with CNC programming, ProNest nesting, AutoCAD drawings and reverse engineering. Learned Mastercam and assisted with smaller programming tasks. The experience inspired my G-code simulator and tool-wear monitor."
+      "org": "[Company name]",
+      "dates": "[Dates]",
+      "body": "Wrote G-code for CNC mills every day. That turned into gcode-sim, and then the CNC tool-wear monitor."
     },
     {
       "title": "Open to roles",
@@ -52,13 +52,13 @@ window.PROFILE = {
   "about": {
     "lead": "Hey, I'm Arya. I study <em>Electrical Engineering</em> at Western, and I can't leave a machine alone until I know how it works.",
     "paragraphs": [
-      "My machining co-op introduced me to CNC programming, nesting, CAD and reverse engineering. It led to gcode-sim and an embedded sensor to monitor tool wear. Most of my projects start like that: I use something, get curious about what's going on inside, and end up building my own version.",
+      "On co-op I wrote G-code for CNC mills every day. That turned into gcode-sim, then a sensor that listens to a mill to tell when its tool is wearing out. Most of my projects start like that: I use something, get curious about what's going on inside, and end up building my own version.",
       "I like work that sits right between hardware and code: wiring up a microcontroller, then writing the firmware, the simulator and the dashboard around it."
     ],
     "now": [
       "Studying Electrical Engineering at Western",
       "Training an on-device model for the tool-wear monitor",
-      "Seeking Summer 2027 co-op (May–August)"
+      "Open to co-op and internship roles"
     ]
   },
   "email": "aryaanandawork@gmail.com",
@@ -1688,3 +1688,56 @@ window.PROJECTS = [
   }
 ];
 
+// Smaller builds, course exercises and experiments: shown in a quieter list under the main projects.
+window.BUILDS = [
+  {
+    "slug": "light-alarm",
+    "title": "Light-triggered alarm",
+    "line": "An Arduino circuit that sounds an alarm when it stays bright for two seconds.",
+    "context": "Assignment \u00b7 Tinkercad Circuits",
+    "year": 2026,
+    "tags": [
+      "Arduino Uno",
+      "C++",
+      "Photoresistor",
+      "I2C LCD",
+      "Tinkercad"
+    ],
+    "summary": "A small Arduino project built and simulated in Tinkercad Circuits. A photoresistor measures the light level. If the light stays above a threshold for two seconds, the circuit raises an alarm: two LEDs flash in opposite order, a buzzer beeps, and the LCD shows a warning.",
+    "facts": [
+      [
+        "Board",
+        "Arduino Uno R3 (simulated in Tinkercad Circuits)"
+      ],
+      [
+        "Input",
+        "Photoresistor voltage divider on A0, mapped from the raw reading to 0 to 255"
+      ],
+      [
+        "Trigger",
+        "Light value above 60 for 2 seconds in a row, so a brief flash does not set it off"
+      ],
+      [
+        "Outputs",
+        "Two LEDs (D7, D6) that alternate every 100 ms, and a buzzer (D8) that beeps for 100 ms every 500 ms"
+      ],
+      [
+        "Display",
+        "16x2 I2C LCD showing the seconds since start and the light value, plus DNGR during an alarm"
+      ],
+      [
+        "Library",
+        "Adafruit_LiquidCrystal"
+      ]
+    ],
+    "points": [
+      "The hold time is the interesting part: the code remembers when the light first went above the threshold and only raises the alarm once 2000 ms have passed.",
+      "The blinking and beeping are timed with millis() instead of long delays, so the display keeps updating while the alarm runs.",
+      "The alarm clears itself and silences everything as soon as the light drops back below the threshold."
+    ],
+    "image": "img/light-alarm.jpg",
+    "imageAlt": "Tinkercad circuit: an Arduino Uno wired to an LCD, a buzzer, two LEDs with resistors and a photoresistor divider",
+    "code": "// Assignment Activity for Ananda\n\n/* include library for LCD display\n more documentation at \n https://github.com/adafruit/Adafruit_LiquidCrystal/blob/master/Adafruit_LiquidCrystal.h\n */\n#include <Adafruit_LiquidCrystal.h>\n\n// declare a globally accessible lcd object for display\nAdafruit_LiquidCrystal lcd_1(0);\n\n//inputs and outputs\n#define dialPin A0 // where to read the photoresistor divider from\n#define ledMain 7   // main LED with 220 ohm resistor\n#define ledAlt 6    // second LED that flashes opposite\n#define buzzerPin 8 // buzzer + end connected to D8 & - end connected to GND\n\n// light alert settings\nconst int limit = 60;                 // brightness threshold\nconst unsigned long holdTime = 2000;  // must stay bright for 2 seconds to activate alarm\n\n// timing values for blinking and sound\nunsigned long brightStart = 0;\nunsigned long lastFlash = 0;\nunsigned long lastBeep = 0;\n\n// state (timed behaviour)\nbool alert = false;\nbool ledState = false;\n\nvoid setup()\n{\n  // lcd screen has 2 rows of 16 characters\n  lcd_1.begin(16, 2); // specify size of LCD being used \n  lcd_1.print(\"Seconds: \"); // write out greeting starting top row\n  lcd_1.setCursor(0, 1); // move to col 0, row 1 of LCD\n  lcd_1.print(\"Light: \"); // add label to display\n  lcd_1.setBacklight(1); // turn on LCD backlight\n\n  // set up the inputs and outputs\n  pinMode(dialPin, INPUT);\n  pinMode(ledMain, OUTPUT);\n  pinMode(ledAlt, OUTPUT);\n  pinMode(buzzerPin, OUTPUT);\n\n  // start off quiet\n  digitalWrite(ledMain, LOW);\n  digitalWrite(ledAlt, LOW);\n  digitalWrite(buzzerPin, LOW);\n}\n\nvoid loop()\n{\n  int seconds = millis() / 1000.0; // get time since start in seconds\n  lcd_1.setCursor(9, 0); // position cursor col 9, Row 0 (top)\n  lcd_1.print(seconds); // print count of seconds\n\n  lcd_1.setCursor(6, 1); // position cursor col 6, Row 1 (bottom)\n\n  // read the photoresistor value and map it to 0-255\n  int raw = analogRead(dialPin); \n  int value = map(raw, 6, 679, 0, 255);\n  value = constrain(value, 0, 255);\n\n  lcd_1.print(value); // display light value\n  lcd_1.print(\"   \"); // clear leftover digits if needed\n\n  unsigned long now = millis();\n\n  // check if bright for long enough\n  if (value > limit) {\n    if (brightStart == 0) brightStart = now;\n    if (now - brightStart >= holdTime) alert = true;\n  } else {\n    brightStart = 0;\n    alert = false;\n  }\n\n  // if alert is active show danger text and turn on outputs\n  if (alert) {\n    lcd_1.setCursor(12, 1);\n    lcd_1.print(\"DNGR\");  // shows warning\n\n    // flash both the main and opposite LEDs \n    if (now - lastFlash >= 100) {\n      ledState = !ledState;\n      digitalWrite(ledMain, ledState);\n      digitalWrite(ledAlt, !ledState);\n      lastFlash = now;\n    }\n\n    // short buzzer beep every half second\n    if (now - lastBeep >= 500) {\n      digitalWrite(buzzerPin, HIGH);\n      delay(100);\n      digitalWrite(buzzerPin, LOW);\n      lastBeep = now;\n    }\n\n  } else {\n    // go back to normal if below light threshold\n    digitalWrite(ledMain, LOW);\n    digitalWrite(ledAlt, LOW);\n    digitalWrite(buzzerPin, LOW);\n    lcd_1.setCursor(12, 1);\n    lcd_1.print(\"     \");\n  }\n\n  delay(20); // small delay helps display updates smoothly\n}\n",
+    "codeName": "light_alarm.ino"
+  }
+];

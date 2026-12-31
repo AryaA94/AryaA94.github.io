@@ -10,11 +10,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="board.css?v=studio1228">
+  <link rel="stylesheet" href="board.css">
 </head>
-<body class="phase-intro phase-loading">
+<body class="phase-intro">
   <canvas id="scene" aria-hidden="true"></canvas>
-  <p class="load-note" role="status">Preparing workbench…</p>
 
   <header class="top">
     <div class="who">
@@ -37,7 +36,7 @@
     <div class="check mono">
       <p class="check-title">Checked with <a href="https://aryaa94.github.io/G-Code/" target="_blank" rel="noopener noreferrer">gcode-sim</a>, a tool I wrote</p>
       <p id="check-text"></p>
-      <a href="intro.nc" id="current-gcode" download>Download current G-code ↗</a>
+      <a href="intro.nc" target="_blank" rel="noopener">View the G-code ↗</a>
     </div>
     <button class="skip" id="skip">Skip to my projects <span aria-hidden="true">→</span></button>
   </section>
@@ -46,7 +45,7 @@
   <div class="tooltip mono" id="tooltip" role="status" aria-live="polite"></div>
   <!-- name tags floating over each project on the board -->
   <div class="tags" id="tags" aria-label="Projects on the board"></div>
-  <div class="board-hint" id="board-hint" role="status"><span><span class="only-desk">Each part on this board is one of my projects. </span><b>Select a dot to open it</b>, or</span> <a href="index.html#projects">see them all as a list →</a><button id="hint-close" aria-label="Dismiss">✕</button></div>
+  <div class="board-hint" id="board-hint" role="status"><span><span class="only-desk">Each part on this board is one of my projects. </span><b>Tap a tag to open it</b>, or</span> <a href="index.html#projects">see them all as a list →</a><button id="hint-close" aria-label="Dismiss">✕</button></div>
   <div class="power-hint mono" id="power-hint"><span class="dot"></span>Flip <b>SW1</b> to power the board</div>
 
   <footer class="dock" id="dock">
@@ -56,8 +55,7 @@
       <div class="dock-tools">
         <div class="views mono" role="group" aria-label="View">
           <button data-view="board" aria-pressed="true">Board</button>
-          <button id="bench-wide" title="Full workbench">Wide</button>
-          <button id="bench-close" title="Close-up of the circuit board">Focus</button>
+          <button data-view="xray" aria-pressed="false">X-ray</button>
           <button data-view="schematic" aria-pressed="false">Schematic</button>
         </div>
         <button class="replay mono" id="replay" title="Replay the machining">↻ <span class="long">Machine it again</span><span class="short">Replay</span></button>
@@ -94,10 +92,8 @@
 
   <noscript><p class="noscript">This page needs JavaScript for the 3D board. <a href="index.html#projects">See the project list instead.</a></p></noscript>
 
-  <script src="projects.js?v=1228"></script>
-  <script src="archive.js?v=1"></script>
-  <script src="js/board-filter.js?v=1228"></script>
-  <script type="module" src="js/board.js?v=studio1228"></script>
+  <script src="projects.js"></script>
+  <script src="js/board-filter.js"></script>
+  <script type="module" src="js/board.js"></script>
 </body>
 </html>
-

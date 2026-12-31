@@ -40,8 +40,8 @@ export function plan(projects) {
     else if (free[type].length) main.push({ project: p, kind: type === "hardware" ? "module" : "soic", at: free[type].shift() });
     else rest.push(p);
   }
-  // Expand only when there are additional populated projects.
-  const n = Math.ceil(rest.length / PER_EXP);
+  // always at least one row of two expansion boards: room for what's next
+  const n = Math.max(2, Math.ceil(rest.length / PER_EXP));
   const exp = [...Array(n)].map((_, k) => rest.slice(k * PER_EXP, (k + 1) * PER_EXP));
   return { main, exp };
 }
@@ -186,4 +186,3 @@ export function program(lay) {
   g("%");
   return out.join("\n") + "\n";
 }
-

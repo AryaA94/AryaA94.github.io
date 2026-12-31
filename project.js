@@ -16,7 +16,7 @@
   const slug = new URLSearchParams(location.search).get("p") || decodeURIComponent(location.hash.replace(/^#\/?(p\/)?/, ""));
   const idx = P.findIndex((p) => p.slug === slug);
   if (idx < 0) { main.replaceChildren(h("p", {}, "That project was not found. "), h("a", { class: "textlink", href: "index.html#projects" }, "Back to all projects")); return; }
-  const p = P[idx], archived = Object.prototype.hasOwnProperty.call(window.ARCHIVED_PROJECTS || {}, p.slug), next = P[(idx + 1) % P.length], pad = (n) => String(n).padStart(2, "0");
+  const p = P[idx], next = P[(idx + 1) % P.length], pad = (n) => String(n).padStart(2, "0");
   try { const r = JSON.parse(localStorage.getItem("aa-recent") || "[]").filter((x) => x !== p.slug); r.unshift(p.slug); localStorage.setItem("aa-recent", JSON.stringify(r.slice(0, 6))); } catch (e) {}
   document.title = p.title + " · Arya Ananda";
   document.querySelector('meta[name="description"]').setAttribute("content", p.tagline || p.title);
@@ -29,9 +29,9 @@
     : /next|status|learned|limit|future/i.test(s.heading) ? "limits" : "approach";
   const secs = { problem: [], approach: [], results: [], limits: [] };
   (p.sections || []).forEach((s) => secs[kind(s)].push(s));
-  const figs = (p.figures || []).filter((f) => !f.hero && (f.type === "image" || f.type === "flow"));
-  const heroFig = (p.figures || []).find((f) => f.hero && (f.type === "image" || f.type === "flow"));
-  const galleryPh = [];
+  const figs = (p.figures || []).filter((f) => !f.hero);
+  const heroFig = (p.figures || []).find((f) => f.hero);
+  const galleryPh = (p.gallery || []).map((g) => ({ type: "placeholder", caption: g.placeholder }));
   const figsAfter = (k) => [...figs.filter((f) => f.after === k), ...(k === "approach" ? galleryPh : [])].map(figure);
 
   function figure(f) {
@@ -57,8 +57,8 @@
   const meta = [["Category", p.type === "hardware" ? "Hardware" : "Software"], p.role ? ["Role", p.role] : null, p.team ? ["Team", p.team] : null, ["Dates", p.dates || String(p.year || "")], ["Status", p.status]].filter((m) => m && m[1]);
   const header = h("header", { class: "pghead" },
     window.MOTIFS && MOTIFS[p.slug] ? (() => { const d = document.createElement("div"); d.className = "motif"; d.setAttribute("aria-hidden", "true"); d.innerHTML = MOTIFS[p.slug]; return d; })() : null,
-    h("a", { class: "back mono", href: archived ? "index.html#archive" : "index.html#projects" }, archived ? "← Archived projects" : "← All projects"),
-    h("p", { class: "kicker mono" }, archived ? "Archived project · Case study" : "Case study"),
+    h("a", { class: "back mono", href: "index.html#projects" }, "← All projects"),
+    h("p", { class: "kicker mono" }, "Project " + pad(idx + 1) + " · Case study"),
     h("h1", {}, p.title), h("p", { class: "lead" }, p.tagline || ""),
     h("dl", { class: "meta" }, meta.map(([k, v]) => h("div", {}, h("dt", { class: "mono" }, k), h("dd", {}, v))), (p.tags || []).length ? h("div", { class: "tools" }, h("dt", { class: "mono" }, "Tools"), h("dd", {}, p.tags.map((t) => h("span", { class: "chip" }, t)))) : null),
     heroFig ? figure(heroFig) : null);
@@ -91,4 +91,3 @@
   if (lenis) { const tick = (t) => { lenis.raf(t); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
   toc.addEventListener("click", (e) => { const a = e.target.closest("a"); if (!a) return; e.preventDefault(); const t = document.querySelector(a.getAttribute("href")); if (t) lenis ? lenis.scrollTo(t, { offset: -24 }) : t.scrollIntoView({ behavior: reduce ? "auto" : "smooth" }); });
 })();
-

@@ -9,10 +9,8 @@
 import * as THREE from "./three.module.min.js";
 import { RoundedBoxGeometry } from "./RoundedBoxGeometry.js";
 
-const cache=new Map();
-function geo(key,create){if(!cache.has(key))cache.set(key,create());return cache.get(key)}
 const box = (w, h, d, mat, x = 0, y = 0, z = 0) => {
-  const m = new THREE.Mesh(geo("b:"+[w,h,d],()=>new THREE.BoxGeometry(w,h,d)), mat);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, y + h / 2, z);
   m.castShadow = m.receiveShadow = true;
   return m;
@@ -26,7 +24,7 @@ const rbox = (w, h, d, r, mat, x = 0, y = 0, z = 0) => {
   return m;
 };
 const cyl = (r, h, mat, x = 0, y = 0, z = 0, seg = 32) => {
-  const m = new THREE.Mesh(geo("c:"+[r,h,seg],()=>new THREE.CylinderGeometry(r,r,h,seg)), mat);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat);
   m.position.set(x, y + h / 2, z);
   m.castShadow = m.receiveShadow = true;
   return m;
@@ -46,12 +44,12 @@ function woodTexture(big) {
   const r = rng(5), W = big ? 2048 : 1024, H = W / 2;
   const t = canvasTex(W, H, (x) => {
     x.fillStyle = "#5a3b24"; x.fillRect(0, 0, W, H);
-    const planks = 4;
+    const planks = 5;
     for (let p = 0; p < planks; p++) {
       const y0 = (p * H) / planks, ph = H / planks, tone = 0.82 + r() * 0.32;
       const g = x.createLinearGradient(0, y0, 0, y0 + ph);
-      g.addColorStop(0, `rgb(${Math.round(76 * tone)},${Math.round(47 * tone)},${Math.round(30 * tone)})`);
-      g.addColorStop(1, `rgb(${Math.round(62 * tone)},${Math.round(39 * tone)},${Math.round(25 * tone)})`);
+      g.addColorStop(0, `rgb(${Math.round(128 * tone)},${Math.round(86 * tone)},${Math.round(54 * tone)})`);
+      g.addColorStop(1, `rgb(${Math.round(110 * tone)},${Math.round(72 * tone)},${Math.round(44 * tone)})`);
       x.fillStyle = g; x.fillRect(0, y0, W, ph);
       // long grain lines with a slow wobble
       for (let k = 0; k < 70; k++) {
@@ -85,7 +83,7 @@ function pegboardTexture(big) {
   const W = big ? 2048 : 1024, H = Math.round(W * 0.42), s = W / 2048;
   return canvasTex(W, H, (x) => {
     const g = x.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, "#25262b"); g.addColorStop(1, "#35363a");
+    g.addColorStop(0, "#3b3027"); g.addColorStop(1, "#594634");
     x.fillStyle = g; x.fillRect(0, 0, W, H);
     for (let Y = 18 * s; Y < H; Y += 36 * s) for (let X = 18 * s; X < W; X += 36 * s) {
       x.fillStyle = "rgba(10,6,3,.75)"; x.beginPath(); x.arc(X, Y, 4.5 * s, 0, 7); x.fill();
@@ -181,7 +179,7 @@ export function buildBench(o) {
   RSEG = o.lite ? 2 : 3;
   const woodMap = woodTexture(!o.lite);
   woodMap.anisotropy = o.lite ? 4 : 8;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(1600, 40, 1000), new THREE.MeshStandardMaterial({ map: woodMap, roughness: 0.65, bumpMap: woodMap, bumpScale: 0.16 }));
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1600, 40, 1000), new THREE.MeshStandardMaterial({ map: woodMap, roughness: 0.62, roughnessMap: woodMap, bumpMap: woodMap, bumpScale: 0.6 }));
   top.position.set(0, Y - 20, zc);
   top.receiveShadow = true;
   g.add(top);
@@ -217,7 +215,7 @@ export function buildBench(o) {
     // no shadow from this light: the key light already casts them, and it keeps it cheap
     // phones skip the light itself (an extra light costs on every pixel); the bulb still glows
     if (!o.lite) {
-      lamp = new THREE.SpotLight(0xffc98a, 0.65, 0, 0.7, 0.95, 0);
+      lamp = new THREE.SpotLight(0xffc98a, 1.2, 0, 0.7, 0.95, 0);
       L.updateMatrixWorld(true);
       bulb.getWorldPosition(lamp.position);
       lamp.target.position.set(-40, S.z[1], zc - 40);
@@ -302,7 +300,7 @@ export function buildBench(o) {
     }
     for (let k = 0; k < 4; k++) grp.add(box(14, 7, 4, M.alu, 70 + k * 20, 28, 66));
     // detail: face plate, knurled knobs with pointer marks, BNC inputs, soft keys, carry handle, feet, screen glass
-    grp.add(rbox(296, 140, 4, 6, new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.55, metalness: 0.2 }), 0, 6, 60.5));
+    grp.add(rbox(296, 140, 4, 6, new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.55, metalness: 0.2 }), 0, 6, 64.2));
     for (let k = 0; k < 3; k++) for (let r = 0; r < 2; r++) {
       const ring = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 8.6, 2, 24), M.alu); ring.rotation.x = Math.PI / 2; ring.position.set(70 + k * 28, 105 - r * 40, 66.5); grp.add(ring);
       const mark = box(1.4, 5, 1, new THREE.MeshBasicMaterial({ color: 0xe8e8e8 }), 70 + k * 28, 105 - r * 40, 72.3); mark.rotation.z = (k + r) * 0.7; grp.add(mark);
@@ -538,4 +536,3 @@ export function buildBench(o) {
     },
   };
 }
-

@@ -1,10 +1,6 @@
 (() => {
   "use strict";
   const P = window.PROJECTS || [], F = window.PROFILE || {};
-  const archive = window.ARCHIVED_PROJECTS || {};
-  const archived = p => Object.prototype.hasOwnProperty.call(archive, p.slug);
-  const active = P.filter(p => !archived(p));
-  const older = P.filter(archived).sort((a,b) => String(archive[b.slug]).localeCompare(String(archive[a.slug])));
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const safe = (u) => (/^\s*(javascript|data|vbscript):/i.test(String(u || "")) ? "#" : String(u || "#"));
@@ -41,90 +37,102 @@
   const cssVar = (n) => getComputedStyle(root).getPropertyValue(n).trim();
   AA.cssVar = cssVar;
 
-  /* ---------- Profile ---------- */
-  $("#lede").textContent = F.intro || "";
-  $("#status").textContent = "Seeking Summer 2027 co-op";
-  const lk = n => ((F.links || []).find(l => l.label === n) || {}).href;
-  for (const [id,n] of [["#gh","GitHub"],["#li","LinkedIn"]]) { const a = $(id), u = lk(n); if (u) { a.href=u; a.target="_blank"; a.rel="noopener noreferrer"; } else a.remove(); }
-  const lead = $("#about-lead");
-  String((F.about && F.about.lead) || "").split(/(<em>.*?<\/em>)/g).forEach(t => {
-    const m=t.match(/^<em>(.*)<\/em>$/);
-    lead.append(m?h("em",{},m[1]):document.createTextNode(t.replace(/<[^>]+>/g,"")));
-  });
-  for (const t of F.about?.paragraphs || []) $("#about-body").append(h("p",{},t));
-  if (F.photo) $("#portrait").append(h("img",{src:F.photo,alt:"Portrait of "+F.name,loading:"lazy"}));
-  for (const [k,v] of [["School","Western University"],["Program","Electrical Engineering + AI"],["Location",F.location]]) if(v) $("#sc-rows").append(h("div",{},h("dt",{},k),h("dd",{},v)));
-  for(const e of (F.log||[]).filter(e=>e.title!=="Open to roles")) {
-    $("#gitlog").append(h("li",{},h("p",{class:"experience-date"},e.dates),h("h3",{},e.title),e.org?h("p",{class:"gl-org"},e.org):null,h("p",{class:"gl-body"},e.body)));
-  }
-  const skills=[
-    ["Manufacturing",["ProNest","AutoCAD","Mastercam","G-code","Onshape","Reverse engineering"]],
-    ["Electronics",["Arduino","ESP32","Altium Designer","Soldering","Test & measurement"]],
-    ["Software",["C / C++","Python","WebAssembly","Git"]],
-    ["Digital systems",["SystemVerilog","cocotb","CAN / ISO-TP","FreeRTOS"]]
-  ];
-  for(const [title,items] of skills) $("#skills").append(h("div",{},h("h4",{},title),h("p",{},items.join(" · "))));
-  const email=F.email||"";
-  $("#email").textContent=email;
-  $("#contact-actions").append(h("a",{class:"btn primary",href:"mailto:"+email},"Email me"), h("button",{class:"btn",type:"button",onclick:()=>copy(email,"Email copied")},"Copy email"),...(F.links||[]).map(l=>h("a",{class:"btn",href:l.href},l.label+" ↗")));
 
-  /* ---------- Selected work and index ---------- */
-  const link=p=>"project.html?p="+encodeURIComponent(p.slug);
-  const chosen=["mini-spice","modular-box-fan","led-matrix"];
-  function imageFor(p) {
-    const photo=p.slug==="modular-box-fan"?"img/boxfan-28.png":p.cover||(p.figures||[]).find(f=>f.type==="image"&&f.src)?.src;
-    if(photo)return h("img",{src:photo,alt:p.title,loading:"lazy",decoding:"async"});
-    // Show the actual project architecture, when a photo is not available.
-    const visual=h("div",{class:"project-diagram"});
-    if(p.slug==="mini-spice") {
-      visual.append(h("div",{class:"diagram-caption"},"mini-spice / solver pipeline"),
-        h("div",{class:"pipeline"},...["Netlist","MNA matrix","Gaussian elimination","DC / transient / AC"].map((t,i)=>h("div",{},h("span",{},t),i<3?h("i",{},"↓"):null))),
-        h("div",{class:"diagram-footer"},"C++20 · WebAssembly"));
-    }else{
-      const flow=(p.figures||[]).find(f=>f.type==="flow");
-      for(const [n] of (flow?.steps||[[p.title]]).slice(0,4))visual.append(h("div",{class:"diagram-node"},n));
-    }return visual;
+  /* ---------- smaller builds: a quiet list; each row opens in place ---------- */
+  (function builds() {
+    const list = $("#builds-list"), B = window.BUILDS || []; if (!list) return;
+    if (!B.length) { $("#builds").remove(); $$('[data-s="builds"]').forEach((a) => a.remove()); return; }
+    B.forEach((b, i) => {
+      const id = "build-" + b.slug;
+      const body = h("div", { class: "b-body", id, role: "region", "aria-label": b.title + " details", hidden: true },
+        h("p", { class: "b-sum" }, b.summary || ""),
+        b.image ? h("figure", { class: "b-fig" }, h("img", { src: b.image, alt: b.imageAlt || b.title, loading: "lazy" })) : null,
+        (b.facts || []).length ? h("dl", { class: "b-facts" }, b.facts.map(([k, v]) => h("div", {}, h("dt", { class: "mono" }, k), h("dd", {}, v)))) : null,
+        (b.points || []).length ? h("ul", { class: "b-points" }, b.points.map((t) => h("li", {}, t))) : null,
+        b.code ? h("details", { class: "b-code" }, h("summary", { class: "mono" }, "View the code (" + (b.codeName || "sketch") + ")"), h("pre", { class: "code mono", tabindex: "0" }, h("code", {}, b.code))) : null);
+      const head = h("button", { class: "b-head", type: "button", "aria-expanded": "false", "aria-controls": id },
+        h("span", { class: "b-ref mono" }, "B" + String(i + 1).padStart(2, "0")),
+        h("span", { class: "b-main" }, h("strong", {}, b.title), h("small", {}, b.line || "")),
+        h("span", { class: "b-meta mono" }, b.context || ""),
+        h("span", { class: "b-tags" }, (b.tags || []).slice(0, 3).map((t) => h("i", { class: "chip" }, t))),
+        h("span", { class: "b-plus", "aria-hidden": "true" }));
+      const row = h("li", { class: "b-row" }, head, body);
+      head.addEventListener("click", () => { const open = head.getAttribute("aria-expanded") === "true"; head.setAttribute("aria-expanded", String(!open)); row.classList.toggle("is-open", !open); body.hidden = open; });
+      list.append(row);
+    });
+  })();
+
+  /* ---------- text from profile ---------- */
+  $("#lede").textContent = F.intro || "";
+  const now = (F.about && F.about.now) || [];
+  $("#status").textContent = (now.find((t) => /open to/i.test(t)) || "").replace(/^./, (m) => m.toUpperCase());
+  const lk = (n) => ((F.links || []).find((l) => l.label === n) || {}).href;
+  for (const [id, n] of [["#gh", "GitHub"], ["#li", "LinkedIn"]]) { const a = $(id), u = lk(n); if (u) { a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; } else a.remove(); }
+
+  // lead may contain <em>…</em>; build it without innerHTML
+  const lead = $("#about-lead");
+  String((F.about && F.about.lead) || "").split(/(<em>.*?<\/em>)/g).forEach((s) => {
+    const m = s.match(/^<em>(.*)<\/em>$/);
+    lead.append(m ? h("em", {}, m[1]) : document.createTextNode(s.replace(/<[^>]+>/g, "")));
+  });
+  for (const t of (F.about && F.about.paragraphs) || []) $("#about-body").append(h("p", {}, t));
+  // portrait slot: shows PROFILE.photo if set, otherwise a quiet placeholder
+  $("#portrait").append(F.photo ? h("img", { src: F.photo, alt: "Portrait of " + (F.name || "me"), loading: "lazy" }) : h("div", { class: "pt-ph mono" }, h("b", {}, "AA"), h("span", {}, "[Add a photo: set PROFILE.photo in projects.js]")));
+  const building = P.filter((p) => !p.stub && /^in progress/i.test(p.status || "")).map((p) => p.title).join(", ");
+  for (const [k, v] of [["Part", F.name], ["Package", F.role], ["Location", F.location], ["Focus", "Hardware, and the software around it"], ["Building", building], ["Status", ((F.about && F.about.now) || []).find((t) => /open to/i.test(t))]]) if (v) $("#sc-rows").append(h("div", {}, h("dt", { class: "mono" }, k), h("dd", {}, v)));
+  for (const n of F.nowRunning || []) {
+    const li = h(n.slug ? "button" : "div", { class: "proc" + (n.open ? " open" : ""), type: n.slug ? "button" : null }, h("span", { class: "led" }), h("span", { class: "pt" }, h("b", {}, n.label), h("small", {}, n.detail)), n.slug ? h("span", { class: "go" }, "→") : null);
+    if (n.slug) li.addEventListener("click", () => go("p/" + n.slug));
+    $("#now-list").append(h("li", {}, li));
   }
-  function selected(p) {
-    const metrics=(p.results||[]).length?(p.results||[]).slice(0,2).map(r=>[r.l,r.v]):(p.specs||[]).slice(0,3);
-    return h("article",{class:"work-card"},
-      h("a",{class:"work-image",href:link(p),"aria-label":"View "+p.title},imageFor(p)),
-      h("div",{class:"work-copy"},
-        h("p",{class:"work-meta"},[p.type==="hardware"?"Hardware":"Software",p.status].filter(Boolean).join(" · ")),
-        h("h3",{},h("a",{href:link(p)},p.title)),
-        h("p",{class:"work-desc"},p.summary||p.tagline),
-        metrics.length?h("dl",{class:"work-metrics"},metrics.map(([k,v])=>h("div",{},h("dd",{},v),h("dt",{},k)))):null,
-        h("div",{class:"work-tools"},(p.tags||[]).slice(0,5).map(t=>h("span",{},t))),
-        h("a",{class:"case-link",href:link(p)},"Read case study →")
-      ));
+
+  const email = F.email || "";
+  $("#email").textContent = email;
+  const gmail = "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(email);
+  $("#contact-actions").append(
+    h("a", { class: "btn primary", href: gmail }, "Open in Gmail"),
+    ...(F.links || []).map((l) => h("a", { class: "btn ghost-btn", href: l.href }, l.label + " ↗"))
+  );
+
+  /* ---------- project cards ---------- */
+  const grid = $("#grid");
+  const ref = (i) => "P" + String(i + 1).padStart(2, "0");
+  const motifEl = (slug) => { if (!window.MOTIFS || !MOTIFS[slug]) return null; const d = document.createElement("span"); d.className = "card-motif"; d.setAttribute("aria-hidden", "true"); d.innerHTML = MOTIFS[slug]; return d; };
+  P.forEach((p, i) => {
+    const specs = (p.specs || []).slice(0, 3);
+    const card = h("button", { class: "pcard card", "data-extra": p.featured ? null : "1", type: "button", "data-type": p.type, "data-slug": p.slug, "aria-label": "Open " + p.title },
+      p.cover ? h("div", { class: "cover", style: "background-image:url('" + encodeURI(safe(p.cover)) + "')", role: "img", "aria-label": p.title }) : null,
+      h("div", { class: "p-top mono" }, h("span", {}, ref(i) + " · " + (p.year || "")), motifEl(p.slug), h("span", { class: "p-type " + p.type }, p.type)),
+      h("h3", {}, p.title),
+      h("p", { class: "tag" }, p.tagline || ""),
+      specs.length ? h("dl", { class: "p-specs" }, specs.map(([k, v]) => h("div", {}, h("dt", { class: "mono" }, k), h("dd", {}, v)))) : null,
+      h("div", { class: "p-foot mono" }, h("span", {}, p.status || ""), h("span", { class: "p-open" }, "Case study →"))
+    );
+    card.addEventListener("click", () => go("p/" + p.slug));
+    card.addEventListener("pointermove", (e) => { const r = card.getBoundingClientRect(); card.style.setProperty("--mx", e.clientX - r.left + "px"); card.style.setProperty("--my", e.clientY - r.top + "px"); });
+    grid.append(card);
+  });
+  // a featured (wide) first card only when the visible count is odd, so rows stay full
+  function layout() {
+    const vis = $$(".pcard").filter((c) => !c.hidden && !c.dataset.tagmiss && (grid.classList.contains("all") || !c.dataset.extra));
+    $$(".pcard").forEach((c) => c.classList.remove("is-first"));
+    if (vis.length % 2 === 1) vis[0].classList.add("is-first");
   }
-  let selectedProjects=chosen.map(s=>active.find(p=>p.slug===s)).filter(Boolean);
-  for(const p of active.filter(p=>p.featured&&!p.stub)) if(selectedProjects.length<3&&!selectedProjects.includes(p))selectedProjects.push(p);
-  $("#featured-work").append(...selectedProjects.map(selected));
-  const grid=$("#grid"), query=$("#project-query");
-  let category="all";
-  function row(p,old=false) {
-    return h("a",{class:"project-row",href:link(p)},
-      h("span",{class:"row-project"},h("strong",{},p.title),h("small",{},p.tagline||"")),
-      h("span",{class:"row-type"},p.type==="hardware"?"Hardware":"Software"),
-      h("span",{class:"row-state"},old?"Archived · "+archive[p.slug]:p.status||""),h("span",{class:"row-arrow","aria-hidden":"true"},"↗"));
+  $("#filters").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-f]"); if (!b) return;
+    $$("#filters button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    $$(".pcard").forEach((c) => { c.hidden = b.dataset.f !== "all" && c.dataset.type !== b.dataset.f; });
+    layout();
+  });
+  layout(); AA.layout = layout;
+  const extras = P.filter((p) => !p.featured).length;
+  if (extras) {
+    const more = h("button", { type: "button", class: "btn more-btn", "aria-expanded": "false" }, "Show " + extras + " more projects");
+    grid.after(more);
+    const setAll = (on) => { grid.classList.toggle("all", on); more.setAttribute("aria-expanded", String(on)); more.textContent = on ? "Show fewer" : "Show " + extras + " more projects"; layout(); };
+    more.addEventListener("click", () => setAll(!grid.classList.contains("all")));
+    AA.showAll = () => setAll(true);
   }
-  function render(){
-    const q=query.value.trim().toLowerCase();
-    const visible=active.filter(p=>(category==="all"||p.type===category)&&[p.title,p.tagline,p.status,...p.tags||[]].join(" ").toLowerCase().includes(q));
-    grid.replaceChildren(...visible.map(p=>row(p)));
-    if(!visible.length)grid.append(h("p",{class:"empty"},"No matching active projects."));
-    $("#project-count").textContent=visible.length+" of "+active.length+" active projects";
-  }
-  $("#filters").addEventListener("click",e=>{const b=e.target.closest("button[data-f]");if(!b)return;category=b.dataset.f; $$("#filters button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));render()});
-  query.addEventListener("input",render);render();
-  $("#archive-title").textContent=older.length===1?"1 archived project":older.length+" archived projects";
-  $("#archive-list").append(...(older.length?older.map(p=>row(p,true)):[h("p",{class:"empty"},"There are no archived projects yet.")]));
-  if(location.hash==="#archive")$("#archive-details").open=true;
-  addEventListener("hashchange",()=>{if(location.hash==="#archive")$("#archive-details").open=true});
-  const current=active.filter(p=>/^in progress/i.test(p.status||"")&&!p.stub);
-  $("#current-work").append(...current.map(p=>h("a",{class:"current-card",href:link(p)},h("p",{class:"work-meta"},p.status),h("h3",{},p.title),h("p",{},p.tagline),h("span",{class:"case-link"},"View project →"))));
-  if(!current.length)$("#building").hidden=true;
 
   /* ---------- routing: #p/slug opens a project, other hashes are sections ---------- */
   // projects open as their own case-study page; everything else is a section of this page
@@ -136,21 +144,21 @@
   if ("IntersectionObserver" in window) {
     const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a) => a.classList.toggle("on", a.dataset.s === e.target.id)); }), { rootMargin: "-40% 0px -55% 0px" });
     $$("main section.block").forEach((s) => so.observe(s));
-    
+    const ro = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); ro.unobserve(e.target); } }), { threshold: .08 });
+    $$(".block-head, .grid > *, .lab, .about > *, .contact").forEach((el) => { el.classList.add("rv"); ro.observe(el); });
   }
 
   /* ---------- command palette ---------- */
   const pal = $("#palette"), pq = $("#pal-q"), plist = $("#pal-list");
   let items = [], sel = 0, palOpener = null;
   const actions = () => [
-    ...P.map((p) => ({ label: p.title, hint: (archived(p)?"Archived project · ":"Project · ") + p.type, slug: p.slug, run: () => go("p/" + p.slug) })),
-    ...[["Projects", "projects"], ["Experience", "log"], ["Lab", "lab"], ["Archive", "archive"], ["About", "about"], ["Contact", "contact"]].map(([l, id]) => ({ label: l, hint: "Section", run: () => { go(id); } })),
+    ...P.map((p) => ({ label: p.title, hint: "Project · " + p.type, slug: p.slug, run: () => go("p/" + p.slug) })),
+    ...[["Projects", "projects"], ["Builds", "builds"], ["Lab", "lab"], ["About", "about"], ["Contact", "contact"]].map(([l, id]) => ({ label: l, hint: "Section", run: () => { go(id); } })),
     { label: "Lab: Circuit solver", hint: "Lab", run: () => AA.openTab && AA.openTab("spice") },
     { label: "Lab: Toolpath viewer", hint: "Lab", run: () => AA.openTab && AA.openTab("path") },
     { label: "Lab: RC filter", hint: "Lab", run: () => AA.openTab && AA.openTab("rc") },
     { label: "Lab: LED cube designer", hint: "Lab", run: () => AA.openTab && AA.openTab("cube") },
-    { label: "3D workbench", hint: "Page", run: () => { location.href = "board.html?explore"; } },
-    { label: "Explore my room", hint: "Game", run: () => { location.href = "pixel-room.html"; } },
+    { label: "3D workbench", hint: "Page", run: () => { location.href = "board.html"; } },
     ...(F.links || []).map((l) => ({ label: l.label, hint: "Link", run: () => window.open(safe(l.href), "_blank", "noopener,noreferrer") })),
   ];
   // forgiving search: substring, then in-order letters, then close spellings; remembers what you use
@@ -205,4 +213,3 @@
   });
 
 })();
-

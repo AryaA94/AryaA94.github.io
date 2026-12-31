@@ -4,11 +4,17 @@
 
 import * as THREE from "./three.module.min.js";
 import { OrbitControls } from "./OrbitControls.js";
-import { toonMat } from "./toon.js";
-import { buildBench } from "./bench.js?v=studio1228";
+import { EffectComposer } from "./post/EffectComposer.js";
+import { RenderPass } from "./post/RenderPass.js";
+import { UnrealBloomPass } from "./post/UnrealBloomPass.js";
+import { OutputPass } from "./post/OutputPass.js";
+import { ShaderPass } from "./post/ShaderPass.js";
+import { RoomEnvironment } from "./RoomEnvironment.js";
+import { setLite, toonMat, outlineGroup, outlineChildren, outlineBox, setOutlinesVisible, setOutlineColor, INK } from "./toon.js";
+import { buildBench } from "./bench.js";
 import { initMascot } from "./mascot.js";
 import { GCODE as CHECKED_GCODE, CHECK } from "./intro-gcode.js";
-import { TOOLS, POCKET_DEPTH, MAIN_POCKET, EXP_BOARD, plan, layout, program } from "./fixture.js?v=studio1228";
+import { TOOLS, POCKET_DEPTH, MAIN_POCKET, EXP_BOARD, plan, layout, program } from "./fixture.js";
 
 // canvas text (part markings, silkscreen) needs the web font loaded first
 await Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise((r) => setTimeout(r, 1500))]);
@@ -54,20 +60,20 @@ try {
 // resolution adapts to the device: start a bit low on phones, then step up or
 // down from measured frame times (see adaptQuality in the main loop)
 // a pixel budget keeps very large windows from rendering millions of pixels per frame
-const PIXEL_BUDGET = lite ? 0.9e6 : 1.8e6;
+const PIXEL_BUDGET = lite ? 1.1e6 : 1.5e6;
 const MAX_DPR = Math.max(0.6, Math.min(devicePixelRatio || 1, lite ? 1.5 : 2, Math.sqrt(PIXEL_BUDGET / (innerWidth * innerHeight))));
 const MIN_DPR = Math.min(lite ? 0.7 : 0.85, MAX_DPR);
 // quality tier: 0 = everything, 1 = no shadows, 2 = also no outlines.
 // What worked last visit is remembered so the next one starts smooth.
 const saved = FIXED ? null : (() => { try { return JSON.parse(store.get("aa-gfx") || "null"); } catch { return null; } })();
 // start one level better than last time, so a device that was only slow once can recover
-let tier = saved && saved.v === 4 ? Math.max(0, saved.tier - 1) : 0;
-let dpr = saved && saved.v === 4 ? clamp(saved.dpr, MIN_DPR, MAX_DPR) : Math.min(MAX_DPR, lite ? 1.25 : 1.5);
+let tier = saved && saved.v === 3 ? Math.max(0, saved.tier - 1) : 0;
+let dpr = saved && saved.v === 3 ? clamp(saved.dpr, MIN_DPR, MAX_DPR) : Math.min(MAX_DPR, lite ? 1.25 : 1.5);
 renderer.setPixelRatio(dpr);
 // flat colours: no tone mapping, no environment map, no post-processing passes
 renderer.shadowMap.enabled = tier < 1;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.type = lite ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // shadows only redraw on demand
 // shadows only move when something casting them moves, so they are redrawn on
 // demand (markShadows) instead of every frame
@@ -75,63 +81,81 @@ renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 const markShadows = () => { renderer.shadowMap.needsUpdate = true; };
 
-const BG = 0x14151a;
+const BG = 0x131115;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(BG);
-scene.fog = new THREE.Fog(BG, 820, 2200);
+scene.fog = new THREE.Fog(BG, 750, 1900);
 const pmrem = new THREE.PMREMGenerator(renderer);
-// A small, static reflection studio. No HDR downloads or live reflections.
-const studio = new THREE.Scene();
-studio.background = new THREE.Color(0x30323b);
-const panels = [];
-for (const [pos, size, color, intensity] of [
-  [[-4,6,3],[5,3],0xffe0b9,3.4],
-  [[4,3,-5],[2,6],0xb0caff,3.0],
-  [[0,7,-1],[6,2.1],0xf0f4ff,2.1],
-  [[1,2,6],[5,1.4],0xe2dbd6,0.8]
-]) {
-  const light = new THREE.Mesh(new THREE.PlaneGeometry(...size),new THREE.MeshBasicMaterial({color:new THREE.Color(color).multiplyScalar(intensity),side:THREE.DoubleSide,toneMapped:false}));
-  light.position.set(...pos); light.lookAt(0,0,0); studio.add(light); panels.push(light);
-}
-const environment = pmrem.fromScene(studio,0.08);
-scene.environment = environment.texture;
-scene.environmentIntensity = 0.76;
-for (const p of panels) { p.geometry.dispose(); p.material.dispose(); }
-pmrem.dispose();
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.5;
 const BENCH_Y = -62; // bench top, under the vise
 
-const camera = new THREE.PerspectiveCamera(36, 1, 5, 5000);
+const camera = new THREE.PerspectiveCamera(30, 1, 5, 5000);
 const controls = new OrbitControls(camera, canvas);
 Object.assign(controls, {
   enableDamping: true, dampingFactor: 0.08, enablePan: false, rotateSpeed: 0.6, zoomSpeed: 0.8,
-  minDistance: 110, maxDistance: 1450, minPolarAngle: 0.12, maxPolarAngle: 1.22,
+  minDistance: 110, maxDistance: 900, minPolarAngle: 0.12, maxPolarAngle: 1.22,
 });
 
-scene.add(new THREE.HemisphereLight(0xe1e7ff, 0x251a14, 0.19));
-const rim = new THREE.DirectionalLight(0xa7c7ff, 0.85);
+scene.add(new THREE.HemisphereLight(0xfff3e4, 0x1b1622, 0.45));
+const rim = new THREE.DirectionalLight(0xa58bff, 0.35);
 rim.position.set(220, 140, -240);
 scene.add(rim);
 // a warm desk-lamp pool over the board, the way a real bench is lit
-const lampPool = new THREE.SpotLight(0xffc98a, lite ? 0 : 105000, 1400, 0.55, 0.65, 2);
+const lampPool = new THREE.SpotLight(0xffc98a, lite ? 0 : 420000, 1400, 0.55, 0.65, 2);
 lampPool.position.set(220, 520, STOCK_ZC - 120); lampPool.target.position.set(0, 0, STOCK_ZC); scene.add(lampPool, lampPool.target);
-const key = new THREE.DirectionalLight(0xffddaa, 1.85);
+const key = new THREE.DirectionalLight(0xfff0dc, 2.3);
 key.position.set(-150, 320, 190);
 key.castShadow = true;
 {
   // desktop: shadows across the near bench too; phones: just the plate
-  const half = lite ? Math.max(STOCK.x[1] - STOCK.x[0], STOCK_D) / 2 + 60 : 360;
-  key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 3;
+  const half = lite ? Math.max(STOCK.x[1] - STOCK.x[0], STOCK_D) / 2 + 60 : 470;
+  key.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); key.shadow.radius = 4;
   Object.assign(key.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 50, far: 1200 });
   key.position.z += STOCK_ZC;
   key.target.position.set(0, 0, STOCK_ZC);
   scene.add(key.target);
 }
 key.shadow.bias = -0.0008;
-key.shadow.normalBias = 0.65;
+key.shadow.normalBias = 1.2;
 scene.add(key);
 
+// bloom on the LEDs and screens, tilt-shift depth of field on the bench; desktop only, dropped if frames get slow
+// bloom makes the LEDs, traces and screens glow; skipped on phones
+let composer = null;
+const tiltPasses = [];
+if (!lite && tier === 0) {
+  // the composer's own target needs MSAA, or edges come out jagged
+  const target = new THREE.WebGLRenderTarget(innerWidth * dpr, innerHeight * dpr, { type: THREE.HalfFloatType, samples: 4 });
+  composer = new EffectComposer(renderer, target);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.28, 0.4, 0.96));
+  // tilt-shift: a soft blur toward the top and bottom of the frame, so the
+  // bench reads like a miniature and the eye goes to the board
+  for (const dir of [[1, 0], [0, 1]]) {
+    const pass = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, delta: { value: new THREE.Vector2() }, dir: { value: new THREE.Vector2(...dir) }, focus: { value: 0.53 }, band: { value: 0.27 } },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 delta; uniform vec2 dir; uniform float focus; uniform float band; varying vec2 vUv;
+        void main(){
+          float k = smoothstep(band, band + 0.32, abs(vUv.y - focus));
+          vec2 st = dir * delta * 2.4 * k;
+          vec4 c = texture2D(tDiffuse, vUv) * 0.2270270;
+          c += (texture2D(tDiffuse, vUv + st * 1.3846) + texture2D(tDiffuse, vUv - st * 1.3846)) * 0.3162162;
+          c += (texture2D(tDiffuse, vUv + st * 3.2308) + texture2D(tDiffuse, vUv - st * 3.2308)) * 0.0702703;
+          gl_FragColor = c;
+        }`,
+    });
+    tiltPasses.push(pass);
+    composer.addPass(pass);
+  }
+  composer.addPass(new OutputPass());
+}
+
+
+
 /* camera framing: the view direction stays fixed, the distance fits the width */
-const OVERVIEW_DIR = new THREE.Vector3(0.16, 0.77, 0.64).normalize();
+const OVERVIEW_DIR = new THREE.Vector3(0, 0.74, 0.67).normalize();
 const INTRO_DIR = new THREE.Vector3(-0.18, 0.6, 0.78).normalize();
 function fitDistance(width, height) {
   const vfov = THREE.MathUtils.degToRad(camera.fov);
@@ -139,13 +163,9 @@ function fitDistance(width, height) {
   return Math.max(width / 2 / Math.tan(hfov / 2), height / 2 / Math.tan(vfov / 2));
 }
 function overviewPose() {
-  const target = new THREE.Vector3(0, 15, STOCK_ZC - (small ? 4 : 35));
-  const d = fitDistance(small ? 310 : 650, Math.max(STOCK_D*1.4,small?230:355));
+  const target = new THREE.Vector3(0, -8, STOCK_ZC + (small ? 40 : 14));
+  const d = fitDistance(small ? 226 : 360, STOCK_D * 1.02 + 30);
   return { pos: target.clone().addScaledVector(OVERVIEW_DIR, d), target };
-}
-function boardPose(){
-  const target=new THREE.Vector3(0,-4,STOCK_ZC);
-  return {target,pos:target.clone().addScaledVector(OVERVIEW_DIR,fitDistance(small?228:320,STOCK_D*1.15+25))};
 }
 // the pick-and-place works from trays behind the plate, so pull back to see them
 function assemblyPose() {
@@ -179,6 +199,7 @@ function syncBanner() {
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
+  if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); for (const ps of tiltPasses) ps.uniforms.delta.value.set(1 / w, 1 / h); }
   camera.aspect = w / h;
   syncBanner();
   applyViewOffset();
@@ -231,23 +252,15 @@ hmGeo.setAttribute("normal", nrmAttr);
 hmGeo.setAttribute("color", colAttr);
 hmGeo.setIndex(new THREE.BufferAttribute(hmIdx, 1));
 hmGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 200);
-// Fine directional finish cached at startup. The height field still contains the real tool marks.
-const uvData=new Float32Array(NX*NZ*2);
-for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){let k=j*NX+i;uvData[k*2]=i/(NX-1);uvData[k*2+1]=j/(NZ-1)}
-hmGeo.setAttribute("uv",new THREE.BufferAttribute(uvData,2));
-const brushCanvas=document.createElement("canvas");brushCanvas.width=128;brushCanvas.height=512;
-const brushCtx=brushCanvas.getContext("2d");let brushSeed=29;
-for(let j=0;j<512;j++){brushSeed=brushSeed*16807%2147483647;const v=116+Math.floor(brushSeed/2147483647*24);brushCtx.fillStyle="rgb("+v+","+v+","+v+")";brushCtx.fillRect(0,j,128,1)}
-const brush=new THREE.CanvasTexture(brushCanvas);brush.wrapS=brush.wrapT=THREE.RepeatWrapping;brush.repeat.set(2,2);
-const aluMat = toonMat({vertexColors:true, metalness:.88, roughness:.32, bumpMap:brush, bumpScale:.09, envMapIntensity:.8});
+const aluMat = toonMat({ vertexColors: true, metalness: 1, roughness: 0.42 });
 const plateMeshes = []; // everything that makes up the machined plate (hidden in X-ray)
 const stockTop = new THREE.Mesh(hmGeo, aluMat);
 plateMeshes.push(stockTop);
-stockTop.receiveShadow = stockTop.castShadow = true;
+stockTop.receiveShadow = true;
 scene.add(stockTop);
 
 // the four sides follow the top surface's edge, so facing the top shows on them
-const sideMat = toonMat({ color: 0x87929e, metalness:.86, roughness:.35, side: THREE.DoubleSide });
+const sideMat = toonMat({ color: 0x9aa3b8, side: THREE.DoubleSide });
 const strips = [];
 function makeStrip(cells, normal) {
   const n = cells.length, p = new Float32Array(n * 6), nr = new Float32Array(n * 6), idx = [];
@@ -293,7 +306,7 @@ function resetStock() {
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let k = 0; k < NX * NZ; k++) {
-    const s = 0.35 + rnd() * 0.012; // raw mill-finish plate: duller and darker than a cut face
+    const s = 0.5 + rnd() * 0.02; // raw mill-finish plate: duller and darker than a cut face
     hmCol[k * 3] = s; hmCol[k * 3 + 1] = s * 1.02; hmCol[k * 3 + 2] = s * 1.05;
     hmPos[k * 3 + 1] = 0;
     hmNrm[k * 3] = 0; hmNrm[k * 3 + 1] = 1; hmNrm[k * 3 + 2] = 0;
@@ -333,7 +346,7 @@ function stampSeg(ax, ay, az, bx, by, bz, tool, along) {
       // tool marks: the cutter's trailing edge leaves arcs of its own radius
       // (constant along-path position minus the half-chord); engravings are dark
       const arc = along + t * L - Math.sqrt(Math.max(0, r * r - d2));
-      const s = tool.v ? 0.05 + 0.2 * Math.min(1, (h - z) / 0.45) : face ? 0.43 + 0.009 * Math.cos(arc * 1.3) : 0.40 + 0.009 * Math.cos(arc * 2.2);
+      const s = tool.v ? 0.05 + 0.2 * Math.min(1, (h - z) / 0.45) : face ? 0.64 + 0.035 * Math.cos(arc * 1.3) : 0.57 + 0.035 * Math.cos(arc * 2.2);
       const dk = tool.v ? 1 : 1 - 0.34 * Math.min(1, -h / POCKET_DEPTH); // deeper = darker, so a pocket reads as a hollow
       hmCol[k * 3] = s * dk * 0.985; hmCol[k * 3 + 1] = s * dk; hmCol[k * 3 + 2] = s * dk * 1.02;
       touched = true;
@@ -517,11 +530,8 @@ if (CHECK && GCODE === CHECKED_GCODE) {
 } else {
   // projects changed since the last check: still real G-code, just not re-checked yet
   document.querySelector(".check-title").textContent = "G-code generated for this portfolio";
-  $("#check-text").textContent = `${prog.lines.length} lines · ${LAY.pockets.length} pockets · updated layout, not independently re-checked`;
+  $("#check-text").textContent = `${prog.lines.length} lines · ${LAY.pockets.length} pockets`;
 }
-
-const programLink = document.querySelector("#current-gcode");
-if(programLink){const url=URL.createObjectURL(new Blob([GCODE],{type:"text/plain"}));programLink.href=url;programLink.download="portfolio-fixture.nc";addEventListener("pagehide",()=>URL.revokeObjectURL(url),{once:true});}
 
 /* playback */
 const sim = { t: 0, i: 0, u: 0, spin: false, tool: 1, running: false, done: false };
@@ -596,7 +606,7 @@ const M = {
   oledPcb: toonMat({ color: 0x1b2433, roughness: 0.6 }),
   glass: toonMat({ color: 0x050507, roughness: 0.1, metalness: 0.2 }),
 };
-
+const xrayMats = Object.values(M);
 
 function textTexture(lines, w, h, { color = "#9d9aa4", px = 26, bold = false, align = "center", bg = null } = {}) {
   const S = 512 / Math.max(w, h);
@@ -621,7 +631,7 @@ function decal(tex, w, h, y) {
   m.rotation.x = -Math.PI / 2;
   m.position.y = y;
   m.material.userData.alpha = true; // text decals always need blending
-
+  xrayMats.push(m.material);
   return m;
 }
 const box = (w, h, d, mat, x = 0, y = 0, z = 0) => {
@@ -896,7 +906,7 @@ function addPart(spec, parent = boardRoot) {
   const [bx, by] = spec.at;
   group.position.copy(P(bx, by));
   parent.add(group);
-
+  outlineGroup(group);
   const cx = built.cx || 0;
   const hit = new THREE.Mesh(new THREE.BoxGeometry(built.w + 2, built.top + 4, built.h + 2), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   hit.position.set(cx, (built.top + 4) / 2, 0);
@@ -1019,7 +1029,7 @@ function traceMaterial(gain) {
         float on = step(vD, uFront);
         float edge = smoothstep(uFront - 45.0, uFront, vD) * on;
         float pulse = pow(fract((vD - uTime * 70.0) / 55.0), 12.0);
-        float a = on * (0.08 + 0.55 * pulse) + edge * 0.45;
+        float a = on * (0.22 + 0.95 * pulse) + edge * 0.9;
         gl_FragColor = vec4(uColor * uGain, a);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -1051,8 +1061,8 @@ function ribbon(nets, width, y) {
   return g;
 }
 function addTraces(parent, nets) {
-  const core = new THREE.Mesh(ribbon(nets, 0.9, BT + 0.04), traceMaterial(0.65));
-  const glow = new THREE.Mesh(ribbon(nets, 1.7, BT + 0.03), traceMaterial(0.12));
+  const core = new THREE.Mesh(ribbon(nets, 0.9, BT + 0.04), traceMaterial(1.25));
+  const glow = new THREE.Mesh(ribbon(nets, 3.4, BT + 0.03), traceMaterial(0.32));
   core.renderOrder = glow.renderOrder = 2;
   parent.add(glow, core);
 }
@@ -1138,7 +1148,8 @@ for (const part of projectParts) {
 }
 
 /* the board itself, with its artwork painted on a canvas */
-let mainBoardMesh;
+let innerLayer, mainBoardMesh, xrayHide = null;
+const boardMats = [];
 const boardEdgeMat = toonMat({ color: 0xb7a77a, roughness: 0.8 });
 function boardMesh(tex, w, h) {
   const shape = new THREE.Shape();
@@ -1150,8 +1161,8 @@ function boardMesh(tex, w, h) {
   geo.rotateX(-Math.PI / 2);
   const mat = lite
     ? toonMat({ map: tex, roughness: 0.38, metalness: 0.05 })
-    : toonMat({ map: tex, roughness: 0.37, metalness: 0.08, clearcoat: 0.18, clearcoatRoughness: 0.4 });
-
+    : toonMat({ map: tex, roughness: 0.42, metalness: 0.05, clearcoat: 0.7, clearcoatRoughness: 0.25 });
+  boardMats.push(mat);
   const m = new THREE.Mesh(geo, [mat, boardEdgeMat]);
   m.castShadow = m.receiveShadow = true;
   return m;
@@ -1166,7 +1177,7 @@ function buildExpBoard(eb) {
   const toC = (bx, by) => [(bx + W / 2) * PX, (H / 2 - by) * PX];
   let seed = 31 + eb.k * 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  x.fillStyle = "#28153f"; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = "#3a1d63"; x.fillRect(0, 0, c.width, c.height);
   for (let k = 0; k < 900; k++) { x.fillStyle = `rgba(255,255,255,${rnd() * 0.025})`; x.fillRect(rnd() * c.width, rnd() * c.height, 2, 2); }
   const ink = "rgba(244,238,250,.92)", dim = "rgba(244,238,250,.6)";
   const line = (pts, w, col) => { x.strokeStyle = col; x.lineWidth = w * PX; x.lineCap = x.lineJoin = "round"; x.beginPath(); pts.forEach((p, i) => { const [X, Y] = toC(...p); i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.stroke(); };
@@ -1228,7 +1239,7 @@ function buildBoard() {
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
   // purple solder mask, like the boards OSH Park makes
-  x.fillStyle = "#28153f"; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = "#3a1d63"; x.fillRect(0, 0, c.width, c.height);
   for (let k = 0; k < 2500; k++) { x.fillStyle = `rgba(255,255,255,${rnd() * 0.025})`; x.fillRect(rnd() * c.width, rnd() * c.height, 2, 2); }
 
   // copper under the mask: decorative fan-out traces and the real nets
@@ -1265,7 +1276,7 @@ function buildBoard() {
     if (part.kind === "qfp" || part.kind === "bga" || part.kind === "soic") {
       const [X, Y] = toC(cx - part.w / 2 + 0.6, by + part.h / 2 - 0.6);
       x.globalAlpha = 0.9; x.fillRect(X, Y, (part.w - 1.2) * PX, (part.h - 1.2) * PX); x.globalAlpha = 1;
-      x.fillStyle = "#28153f"; const [X2, Y2] = toC(cx - part.w / 2 + 2, by + part.h / 2 - 2); x.fillRect(X2, Y2, (part.w - 4) * PX, (part.h - 4) * PX); x.fillStyle = "#dcb060";
+      x.fillStyle = "#3a1d63"; const [X2, Y2] = toC(cx - part.w / 2 + 2, by + part.h / 2 - 2); x.fillRect(X2, Y2, (part.w - 4) * PX, (part.h - 4) * PX); x.fillStyle = "#dcb060";
     }
   }
   // silkscreen
@@ -1295,7 +1306,7 @@ function buildBoard() {
   text("SW1 PWR", -76, -24, 1.9, { weight: 700 });
   text("C1", -58, -21, 1.5); text("C2", -58, -12, 1.5); text("D1", -61, -38, 1.5);
   text("J2", -8, -44, 2.2, { weight: 700, align: "right" });
-  if (expBoards.length) text("TO EXPANSION ↓", -8, -47.5, 1.5, { align: "right", color: "rgba(244,238,250,.65)" });
+  text("TO EXPANSION ↓", -8, -47.5, 1.5, { align: "right", color: "rgba(244,238,250,.65)" });
   // zones
   x.setLineDash([1.2 * PX, 1 * PX]); x.strokeStyle = "rgba(244,238,250,.45)"; x.lineWidth = 0.18 * PX;
   { const [X0, Y0] = toC(8, 48), [X1, Y1] = toC(8, -36); x.beginPath(); x.moveTo(X0, Y0); x.lineTo(X1, Y1); x.stroke(); }
@@ -1325,7 +1336,23 @@ function buildBoard() {
   mainBoardMesh = boardMesh(tex, BW, BH);
   boardRoot.add(mainBoardMesh);
 
-
+  // inner ground plane, only shown in X-ray
+  const ic = document.createElement("canvas");
+  ic.width = 1024; ic.height = 652;
+  const ix = ic.getContext("2d");
+  ix.fillStyle = "#0d0919"; ix.fillRect(0, 0, 1024, 652);
+  ix.strokeStyle = "rgba(139,92,246,.16)"; ix.lineWidth = 2;
+  for (let k = -700; k < 1100; k += 18) { ix.beginPath(); ix.moveTo(k, 0); ix.lineTo(k + 652, 652); ix.stroke(); }
+  ix.fillStyle = "#05030c";
+  for (let k = 0; k < 160; k++) { ix.beginPath(); ix.arc(rnd() * 1024, rnd() * 652, 3 + rnd() * 3, 0, 7); ix.fill(); }
+  ix.font = '700 34px "JetBrains Mono", monospace'; ix.fillStyle = "rgba(196,176,255,.55)"; ix.fillText("L2 · GND", 30, 620);
+  const itex = new THREE.CanvasTexture(ic);
+  itex.colorSpace = THREE.SRGBColorSpace;
+  innerLayer = new THREE.Mesh(new THREE.PlaneGeometry(BW - 4, BH - 4), new THREE.MeshBasicMaterial({ map: itex, transparent: true, opacity: 0 }));
+  innerLayer.rotation.x = -Math.PI / 2;
+  innerLayer.position.y = BT / 2;
+  innerLayer.visible = false;
+  boardRoot.add(innerLayer);
 }
 
 /* hover outline */
@@ -1349,7 +1376,6 @@ const body = document.body;
 
 function setPhase(p) {
   state.phase = p;
-  body.classList.remove("phase-loading");
   body.classList.toggle("phase-intro", p === "intro");
   body.classList.toggle("phase-board", p !== "intro");
 }
@@ -1494,7 +1520,7 @@ function completeAssembly() {
   setPhase("board");
   flyTo(overviewPose(), 1.4);
   mascot.react();
-  mascot.say("Select a dot to open a project.", 6000);
+  mascot.say("Tap a tag to open a project!", 6000);
   state.autoPower = setTimeout(() => { if (!state.powered) powerOn(); }, reduced ? 400 : 6000);
   setTimeout(() => { if (!state.powered) $("#power-hint").classList.add("on"); }, reduced ? 200 : 1400);
   setTimeout(showHint, reduced ? 300 : 1600);
@@ -1772,7 +1798,7 @@ addEventListener("hashchange", () => route());
   $("#tagline").textContent = PROFILE.role || "";
   const links = (PROFILE.links || []).map((l) => `<a href="${esc(safeUrl(l.href))}" ${/^mailto:/.test(l.href) ? "" : 'target="_blank" rel="noopener noreferrer"'}>${esc(l.label)}</a>`);
   if (PROFILE.email) links.unshift(`<a href="#/contact">Email</a>`);
-  links.unshift(`<a href="pixel-room.html">Room</a>`,`<a class="primary home" href="index.html">← Portfolio</a>`);
+  links.unshift(`<a class="primary home" href="index.html">← Home</a>`);
   $("#links").innerHTML = links.join("");
   $("#name").textContent = PROFILE.name || "Arya Ananda";
 
@@ -1790,8 +1816,7 @@ const tagItems = [...projectParts, aboutPart, contactPart].map((part) => {
   const name = part.type === "about" ? "About me" : part.type === "contact" ? "Contact" : part.project.title;
   const short = small && name.length > 14 ? name.slice(0, 13) + "…" : name;
   b.className = "tag mono" + (part.project ? "" : " me");
-  b.innerHTML = `<i></i><span>${esc(short)}</span>`;
-  b.setAttribute("aria-label",name);
+  b.innerHTML = `<i></i>${esc(short)}`;
   b.title = name;
   b.addEventListener("click", () => activate(part));
   b.addEventListener("mouseenter", () => setHover(part, true));
@@ -1816,8 +1841,23 @@ function updateTags() {
     tagPos.project(camera);
     t.sx = (tagPos.x * 0.5 + 0.5) * innerWidth;
     t.sy = (-tagPos.y * 0.5 + 0.5) * innerHeight;
-    t.el.hidden=tagPos.z < -1 || tagPos.z > 1 || Math.abs(tagPos.x)>1.05 || Math.abs(tagPos.y)>1.05;
-    t.el.style.transform = `translate(${t.sx.toFixed(1)}px, ${t.sy.toFixed(1)}px)`;
+    if (!t.w) { t.w = t.btn.offsetWidth; t.h = t.btn.offsetHeight; }
+  }
+  // keep tags from overlapping: lower ones stay put, ones that collide move up,
+  // with a thin line back down to their part
+  const placed = [];
+  for (const t of [...tagItems].sort((a, b) => b.sy - a.sy)) {
+    let y = t.sy;
+    for (let k = 0; k < 8; k++) {
+      const hit = placed.find((r) => t.sx - t.w / 2 - 3 < r.x1 && t.sx + t.w / 2 + 3 > r.x0 && y - t.h - 8 < r.y1 && y - 2 > r.y0);
+      if (!hit) break;
+      y = hit.y0 - 2;
+    }
+    placed.push({ x0: t.sx - t.w / 2, x1: t.sx + t.w / 2, y0: y - t.h - 8, y1: y });
+    const lift = t.sy - y;
+    t.btn.classList.toggle("lifted", lift > 1);
+    if (lift > 1) t.btn.style.setProperty("--lead", `${lift.toFixed(0)}px`);
+    t.el.style.transform = `translate(${t.sx.toFixed(1)}px, ${y.toFixed(1)}px)`;
   }
 }
 // a one-time hint when the board first appears
@@ -1834,7 +1874,30 @@ $("#hint-close").addEventListener("click", () => $("#board-hint").classList.remo
 function setView(v) {
   state.view = v;
   markShadows();
-  document.querySelectorAll(".views button[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+  document.querySelectorAll(".views button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+  const xray = v === "xray";
+  // X-ray is a blueprint: dark blue background, the bench hidden, parts as ghosts with
+  // cyan outlines, and the board's inner copper layer showing through
+  setOutlinesVisible(xray);
+  setOutlineColor(xray ? 0x6d44c9 : INK);
+  scene.background.set(xray ? 0x0a0716 : BG); scene.fog.color.set(xray ? 0x0a0716 : BG);
+  if (bench) bench.group.visible = !xray;
+  for (const m of plateMeshes) m.visible = !xray;
+  // X-ray stays fully opaque (see-through parts are what made it slow): part bodies hide,
+  // leaving their cyan outline shells as silhouettes, and the main board's top is peeled
+  // off to show the copper layer under it
+  if (!xrayHide) {
+    xrayHide = [];
+    for (const root of [boardRoot, ...expBoards.map((e) => e.group)]) root.traverse((o) => {
+      if (o.isMesh && !o.userData.isOutline && o !== innerLayer && !Array.isArray(o.material) && (o.material.isMeshLambertMaterial || o.material.isMeshStandardMaterial) && o.material.colorWrite) xrayHide.push(o);
+    });
+  }
+  for (const m of xrayHide) m.visible = !xray;
+  if (mainBoardMesh) mainBoardMesh.visible = !xray;
+  if (innerLayer) {
+    innerLayer.visible = xray;
+    innerLayer.material.opacity = xray ? 1 : 0;
+  }
   const sch = $("#schematic");
   if (v === "schematic") {
     buildSchematic();
@@ -1846,9 +1909,7 @@ function setView(v) {
     setTimeout(() => { if (state.view !== "schematic") sch.hidden = true; }, 400);
   }
 }
-document.querySelectorAll(".views button[data-view]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
-$("#bench-wide").addEventListener("click",()=>{if(!panel.hidden)closePanel();setView("board");flyTo(overviewPose(),.75)});
-$("#bench-close").addEventListener("click",()=>{if(!panel.hidden)closePanel();setView("board");flyTo(boardPose(),.75)});
+document.querySelectorAll(".views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
 
 /* the schematic: the same board, drawn the way I'd draw it in KiCad */
 let schematicBuilt = false;
@@ -1953,16 +2014,17 @@ addEventListener("wheel", touch, { passive: true });
 // measure real frame times and trade resolution for smoothness
 // ignore the first seconds: shader compiles and texture uploads make a few long frames
 const perf = { t0: performance.now(), frames: 0, sum: 0, cool: performance.now() + 2500, slow: 0 };
-function saveGfx() { store.set("aa-gfx", JSON.stringify({ v: 4, dpr, tier })); }
+function saveGfx() { store.set("aa-gfx", JSON.stringify({ v: 3, dpr, tier })); }
 // tier 0: everything. 1: no shadows. 2: no shadows and no outlines.
 function applyTier() {
-
+  if (tier > 0 && composer) { composer = null; tiltPasses.length = 0; }
   const shadows = tier < 1;
   if (renderer.shadowMap.enabled !== shadows) {
     renderer.shadowMap.enabled = shadows;
     scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
   }
-
+  setOutlinesVisible(state.view === "xray");
+  for (const m of plateMeshes) m.visible = state.view !== "xray";
   markShadows();
 }
 function adaptQuality(now, ms) {
@@ -2063,7 +2125,7 @@ function tick(now) {
   }
   oled.tick(now);
   bench.update(now, state.powered);
-  for (const g of glows) g.sp.material.opacity = Math.min(1, g.mat.emissiveIntensity / 3) * 0.48;
+  for (const g of glows) g.sp.material.opacity = Math.min(1, g.mat.emissiveIntensity / 3) * 0.85;
 
   // hover / lift
   if (state.phase === "board" && pointerIn && !camTween) setHover(pick());
@@ -2097,10 +2159,10 @@ function tick(now) {
 
   // shadows: every frame while the machine runs (every other frame on phones),
   // otherwise only while a part or the switch is moving
-  if (state.phase === "intro" ? frameN % 3 === 0 : moving || anims.length > 0 || asm.active) markShadows();
+  if (state.phase === "intro" ? !lite || frameN % 2 === 0 : moving || anims.length > 0) markShadows();
   updateTags();
   if (window.__gfxFrame) window.__gfxFrame();
-  renderer.render(scene, camera);
+  if (composer && state.view !== "xray") composer.render(); else renderer.render(scene, camera);
 }
 
 /* ================= start ================= */
@@ -2108,6 +2170,15 @@ function tick(now) {
 resetStock();
 placeTool(0, 0, 60);
 showLine(0);
+outlineGroup(holder);
+{
+  const hull = outlineBox(SX[1] - SX[0], 20, STOCK_D, 0.95);
+  hull.position.set(0, STOCK.z[0] / 2, STOCK_ZC);
+  scene.add(hull);
+  plateMeshes.push(hull);
+}
+outlineChildren(boardRoot);
+for (const eb of expBoards) outlineChildren(eb.group);
 buildBoard();
 bench = buildBench({ stock: STOCK, benchY: BENCH_Y, epaperTex: epaperTexture(), lite, glow: addGlow });
 scene.add(bench.group);
@@ -2133,7 +2204,6 @@ if (new URLSearchParams(location.search).has("stats")) {
   window.__gfx = () => ({ ...snap, tier, dpr, });
   window.__gfxFrame = () => { snap = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.info.reset(); };
 }
-body.classList.remove("phase-loading");
 renderer.setAnimationLoop(tick);
 
 // the machining plays automatically the first time this browser ever opens the workbench;
@@ -2141,9 +2211,8 @@ renderer.setAnimationLoop(tick);
 {
   let seen = false;
   try { seen = localStorage.getItem("aa-3d-seen") === "1"; localStorage.setItem("aa-3d-seen", "1"); } catch (e) {}
-  if ((seen || new URLSearchParams(location.search).has("explore")) && state.phase === "intro" && !/[?&]intro\b/.test(location.search)) skip();
+  if (seen && state.phase === "intro" && !/[?&]intro\b/.test(location.search)) skip();
 }
 const startHash = location.hash;
 if (/^#\/(?:p\/)?[\w-]+$/.test(startHash)) route(startHash);
 else if (reduced || store.get("aa-machined")) setTimeout(skip, 50);
-
